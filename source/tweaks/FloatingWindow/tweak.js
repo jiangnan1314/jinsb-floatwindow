@@ -1,25 +1,28 @@
 // ============================================================================
-//  小窗 Pro 2.3 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
+//  小窗 Pro 2.4 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.3.0";
+const FW_VERSION = "2.4.0";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_W = 40;                // 小白条可见宽度
 const FW_PILL_H = 5;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 64;           // 小白条触摸区宽度
-const FW_BAR_TOUCH_H = 24;           // 小白条触摸区高度
-const FW_BAR_INSET = 4;              // 小白条距窗口边缘
-const FW_SWIPE_CLOSE = 26;           // 底部小白条上推关闭阈值
-const FW_SWIPE_FULL = 22;            // 底部小白条下滑全屏阈值
-const FW_GRIP_TOUCH = 38;            // 下角弧形白条触摸区边长
+const FW_BAR_TOUCH_H = 22;           // 小白条触摸区高度
+const FW_BAR_INSET = 3;              // 小白条距窗口边缘
+const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
+const FW_SWIPE_CLOSE = 9;            // 底部小白条上推关闭阈值（小动作即可）
+const FW_SWIPE_FULL = 9;             // 底部小白条下滑全屏阈值
+const FW_SWIPE_VEL = 180;            // 轻甩即可触发关闭/全屏的速度阈值
+const FW_GRIP_TOUCH = 44;            // 下角弧形白条触摸区边长
+const FW_GRIP_GAIN = 1.8;            // 下角拖动放大系数（手指移动一点就能明显缩放）
 const FW_GRIP_GAP = 6;               // 下角弧形白条距圆角边缘的间隙
 const FW_GRIP_STROKE = 4;            // 下角弧形白条粗细
 const FW_GRIP_SPAN = 96;             // 下角弧形白条跨度（度）
-const FW_EDGE_SNAP = 18;             // 拖到距左右边缘多少时磁吸
+const FW_EDGE_SNAP = 12;             // 拖到距左右边缘多少时磁吸
 const FW_MINI_SIZE = 58;             // 贴边小图标尺寸
 const FW_MINI_VISIBLE = 0.5;         // 贴边时只露出图标的多少（一半藏在屏幕外）
-const FW_STAGE_PAD = FW_BAR_INSET + FW_BAR_TOUCH_H; // 上下给小白条留出的空间
+const FW_STAGE_PAD = 0;              // 应用画面铺满整窗，上下不再垫色块，白条直接浮在应用画面上
 const FW_SHORTCUT_TYPE = "com.johnherry.floatwindow.open";
 const FW_MW_SHORTCUT_TYPE = "com.milkyway.reborn.openwindow";
 
@@ -120,7 +123,7 @@ function fwAnimTick() {
     a.elapsed = (a.elapsed || 0) + FW_ANIM_STEP;
     let p = a.dur <= 0 ? 1 : a.elapsed / a.dur;
     if (p > 1) p = 1;
-    const q = fwEase(p, a.ease);
+    const q = p >= 1 ? 1 : fwEase(p, a.ease);
     const f = [0, 0, 0, 0];
     for (let i = 0; i < 4; i++) f[i] = a.from[i] + (a.to[i] - a.from[i]) * q;
     fwAnimApply(a.st, a.kind, f);
@@ -496,9 +499,10 @@ function fwBuildChrome(st, frame) {
   const surface = fwNewView([0, 0, W, H]);
   fwTry(() => surface.call("setClipsToBounds:", true));
   // 舞台上下留出与小白条等高的空间：应用画面不会延伸到白条触摸区下面
+  // 应用画面铺满整窗：上下不再垫色块，顶/底露出的就是应用自己的状态栏 / 底部安全区颜色
   const stage = fwNewView([0, pad, W, Math.max(1, H - pad * 2)]);
   fwTry(() => stage.call("setClipsToBounds:", true));
-  // 上下小白条：透明触摸区 64x24，里面一条 40x5 的白色圆角短条
+  // 上下小白条：透明触摸区 64x22，里面一条 40x5 的白色圆角短条（浮在应用画面上）
   const topBar = fwNewView([(W - FW_BAR_TOUCH_W) / 2, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]);
   fwTry(() => topBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
   const topPill = fwNewView([(FW_BAR_TOUCH_W - FW_PILL_W) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, FW_PILL_W, FW_PILL_H]);
@@ -683,13 +687,16 @@ function fwApplyStyle(st) {
   fwTry(() => st.surface.call("layer").call("setBorderWidth:", c.border[3] > 0 ? 1 : 0));
   const bc = fwColor(c.border);
   if (bc) fwTry(() => st.surface.call("layer").call("setBorderColor:", bc.call("CGColor")));
-  fwTry(() => st.stage.call("setBackgroundColor:", fwColor(c.stage)));
   for (const pill of [st.topPill, st.bottomPill]) {
     if (!pill) continue;
+    // 白条浮在应用画面上：白色填充 + 极细深色描边，浅色应用里也能看清轮廓
     fwTry(() => pill.call("setBackgroundColor:", fwColor(FW_PILL_COLOR)));
     fwTry(() => pill.call("layer").call("setCornerRadius:", FW_PILL_H / 2));
-    fwTry(() => pill.call("layer").call("setShadowOpacity:", 0.32));
-    fwTry(() => pill.call("layer").call("setShadowRadius:", 3));
+    fwTry(() => pill.call("layer").call("setBorderWidth:", 0.6));
+    const ring = fwColor([0, 0, 0, 0.22]);
+    if (ring) fwTry(() => pill.call("layer").call("setBorderColor:", ring.call("CGColor")));
+    fwTry(() => pill.call("layer").call("setShadowOpacity:", 0.42));
+    fwTry(() => pill.call("layer").call("setShadowRadius:", 2.5));
     fwTry(() => pill.call("layer").call("setShadowOffset:", [0, 1]));
     fwTry(() => pill.call("layer").call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   }
@@ -993,7 +1000,7 @@ function fwLayoutWin(st) {
   const r = st.maxed ? Math.min(fwRadius(), 12) : fwRadius();
   fwTry(() => st.surface.call("setFrame:", [0, 0, W, H]));
   fwTry(() => st.surface.call("layer").call("setCornerRadius:", r));
-  // 舞台上下留白，避开小白条触摸区
+  // 应用画面铺满整窗（上下不再留色块边）
   const stageH = Math.max(1, H - pad * 2);
   fwTry(() => st.stage.call("setFrame:", [0, pad, W, stageH]));
   const barX = (W - FW_BAR_TOUCH_W) / 2;
@@ -1052,7 +1059,7 @@ function fwToggleMax(st) {
   if (st.bottomPill) fwTry(() => st.bottomPill.call("setTransform:", [1, 0, 0, 1, 0, 0]));
   fwApplyStyle(st);
   fwLayoutWin(st);
-  fwAnimTo(st, "win", target, 0.44, 4);
+  fwAnimTo(st, "win", target, 0.48, 4);
   fwlog(st.maxed ? "全屏展开:" : "全屏还原:", st.bid, Math.round(target[2]) + "x" + Math.round(target[3]));
 }
 // 顶部小白条：按住拖动 = 移动窗口（平滑跟手 + 松手惯性）；拖到左右边缘松手 = 自动缩成小图标贴边
@@ -1083,7 +1090,7 @@ function fwOnTopPan(g) {
     else if (nx >= maxX - FW_EDGE_SNAP) { nx = maxX; edge = "R"; }
     d.edge = edge;
     d.last = [Math.round(nx), Math.round(ny), d.f[2], d.f[3]];
-    fwAnimTo(st, "win", d.last, 0.16, 2);
+    fwAnimTo(st, "win", d.last, 0.20, 2);
     return;
   }
   if (state === 3 || state === 4) {
@@ -1102,7 +1109,7 @@ function fwOnTopPan(g) {
     else if (tx >= maxX - 0.5 && (d.last[0] >= maxX - 0.5 || vx > 320)) side = "R";
     if (side) { fwMini(st, side); return; }
     const fast = Math.abs(vx) > 320 || Math.abs(vy) > 320;
-    fwAnimTo(st, "win", [Math.round(tx), Math.round(ty), d.f[2], d.f[3]], fast ? 0.55 : 0.40, fast ? 3 : 4);
+    fwAnimTo(st, "win", [Math.round(tx), Math.round(ty), d.f[2], d.f[3]], fast ? 0.58 : 0.46, fast ? 3 : 4);
   }
 }
 // 左右下角小白条：拖动按比例调整大小（右下角锚定左上，左下角锚定右上）
@@ -1126,7 +1133,7 @@ function fwOnGripPan(g) {
     const sc = fwScreen();
     const f0 = d.f, aspect = f0[3] / Math.max(1, f0[2]);
     const k = 1 + aspect * aspect;
-    const proj = d.side === "R" ? (dx + dy * aspect) / k : (-dx + dy * aspect) / k;
+    const proj = (d.side === "R" ? (dx + dy * aspect) / k : (-dx + dy * aspect) / k) * FW_GRIP_GAIN;
     let nw, nh, nx, ny;
     if (d.side === "R") {
       nx = f0[0]; ny = f0[1];
@@ -1150,7 +1157,8 @@ function fwOnGripPan(g) {
   }
   if (state === 3 || state === 4) st.gDrag = null;
 }
-// 底部小白条：向上推 = 关闭小窗；向下滑 = 全屏 / 还原；没到位松手会回弹
+// 底部小白条：向上推 = 关闭小窗；向下滑 = 全屏 / 还原
+// 白条不跟手大幅移动：无论滑多远，白条最多只位移 FW_BAR_TRAVEL(4px) 并轻微拉长，看着更有弹性
 function fwOnBottomPan(g) {
   const st = fwWinByView(fwTry(() => g.call("view"), null), "bottomBar"); if (!st) return;
   const state = Number(fwTry(() => g.call("state"), 0));
@@ -1159,8 +1167,9 @@ function fwOnBottomPan(g) {
     const H = Number(f[3]) || 0;
     return [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
   };
+  const stretch = (p) => [1 + fwClamp(p, 0, 1) * 0.18, 0, 0, 1, 0, 0];
   if (state === 1) {
-    st.bDrag = true; st.bBase = baseFrame(); st.bTy = 0; st.bDir = "";
+    st.bDrag = true; st.bBase = baseFrame(); st.bRaw = 0; st.bDir = "";
     fwAnimCancel(st, "bar"); fwAnimCancel(st, "fade"); fwAnimCancel(st, "pill");
     return;
   }
@@ -1169,20 +1178,20 @@ function fwOnBottomPan(g) {
     const t = fwTry(() => g.call("translationInView:", fwRoot), [0, 0]) || [0, 0];
     const rawY = Number(t[1] || 0);
     const b = st.bBase || baseFrame();
+    st.bRaw = rawY;
+    const prog = Math.min(1, Math.abs(rawY) / 26);
     if (rawY < 0) {
       st.bDir = "up";
-      const ty = fwClamp(rawY, -60, 0);
+      const ty = -Math.min(FW_BAR_TRAVEL, -rawY);
       fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
-      fwTry(() => st.surface.call("setAlpha:", 1 - Math.min(1, (-ty) / 60) * 0.45));
-      fwTry(() => st.bottomPill.call("setTransform:", [1 + Math.min(1, (-ty) / 60) * 0.22, 0, 0, 1, 0, 0]));
-      st.bTy = ty;
+      fwTry(() => st.surface.call("setAlpha:", 1 - prog * 0.06));
+      fwTry(() => st.bottomPill.call("setTransform:", stretch(prog)));
     } else {
       st.bDir = "down";
-      const ty = fwClamp(rawY, 0, 22);
+      const ty = Math.min(FW_BAR_TRAVEL, rawY);
       fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
       fwTry(() => st.surface.call("setAlpha:", 1));
-      fwTry(() => st.bottomPill.call("setTransform:", [1 + Math.min(1, ty / 22) * 0.3, 0, 0, 1, 0, 0]));
-      st.bTy = ty;
+      fwTry(() => st.bottomPill.call("setTransform:", stretch(prog)));
     }
     return;
   }
@@ -1190,28 +1199,28 @@ function fwOnBottomPan(g) {
     if (!st.bDrag) return;
     st.bDrag = false;
     const b = st.bBase || baseFrame();
-    const ty = st.bTy || 0, dir = st.bDir || (ty < 0 ? "up" : "down");
+    const raw = st.bRaw || 0, dir = st.bDir || (raw < 0 ? "up" : "down");
     let vy = 0;
     try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) vy = Number(v[1]) || 0; } catch (e) {}
-    st.bTy = 0; st.bDir = "";
+    st.bRaw = 0; st.bDir = "";
     if (state !== 3) {
       // 手势被取消：柔和回弹
-      fwAnimTo(st, "bar", b, 0.30, 4);
-      fwAnimTo(st, "fade", [1, 0, 0, 0], 0.20, 2);
-      fwAnimTo(st, "pill", [1, 0, 0, 0], 0.28, 4);
+      fwAnimTo(st, "bar", b, 0.42, 5);
+      fwAnimTo(st, "fade", [1, 0, 0, 0], 0.28, 2);
+      fwAnimTo(st, "pill", [1, 0, 0, 0], 0.42, 5);
       return;
     }
-    if (dir === "up" && (ty <= -FW_SWIPE_CLOSE || vy <= -320)) { fwCloseWinAnimated(st); return; }
-    if (dir === "down" && (ty >= FW_SWIPE_FULL || vy >= 320)) {
+    if (dir === "up" && (raw <= -FW_SWIPE_CLOSE || vy <= -FW_SWIPE_VEL)) { fwCloseWinAnimated(st); return; }
+    if (dir === "down" && (raw >= FW_SWIPE_FULL || vy >= FW_SWIPE_VEL)) {
       fwAnimCancel(st, "bar"); fwAnimCancel(st, "fade"); fwAnimCancel(st, "pill");
       if (st.surface) fwTry(() => st.surface.call("setAlpha:", 1));
       if (st.bottomPill) fwTry(() => st.bottomPill.call("setTransform:", [1, 0, 0, 1, 0, 0]));
       fwToggleMax(st); return;
     }
-    // 没到位：白条带回弹地滑回原位
-    fwAnimTo(st, "bar", b, 0.38, 4);
-    fwAnimTo(st, "fade", [1, 0, 0, 0], 0.22, 2);
-    fwAnimTo(st, "pill", [1, 0, 0, 0], 0.32, 4);
+    // 没到位：白条带着弹簧感滑回原位（先快后慢、轻微回弹）
+    fwAnimTo(st, "bar", b, 0.46, 5);
+    fwAnimTo(st, "fade", [1, 0, 0, 0], 0.30, 2);
+    fwAnimTo(st, "pill", [1, 0, 0, 0], 0.44, 5);
   }
 }
 // 贴边小图标：松手靠边时把窗口收成应用图标，只露一半在屏幕内、另一半藏在屏幕外
@@ -1279,7 +1288,7 @@ function fwOnMiniPan(g) {
     const d = st.mDrag; if (!d) return;
     const loc = fwTry(() => g.call("locationInView:", fwRoot), null); if (!loc) return;
     const dx = (Number(loc[0]) || 0) - d.loc[0], dy = (Number(loc[1]) || 0) - d.loc[1];
-    if (!d.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    if (!d.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     d.moved = true;
     const nx = fwClamp(d.f[0] + dx, -half, Math.max(-half, sc[0] - S + half));
     const ny = fwClamp(d.f[1] + dy, Math.round(ins[0]) + 4, Math.max(Math.round(ins[0]) + 4, sc[1] - Math.round(ins[2]) - 4 - S));
@@ -1332,9 +1341,12 @@ function fwCloseWinAnimated(st) {
   if (!st || st._closing) return;
   st._closing = true;
   fwAnimCancel(st, "win"); fwAnimCancel(st, "bar"); fwAnimCancel(st, "pill");
-  const b = fwTry(() => st.bottomBar.call("frame"), [0, 0, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]) || [0, 0, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
-  fwAnimTo(st, "bar", [b[0], b[1] - 34, b[2], b[3]], 0.28, 2);
-  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.28, 2, () => fwCloseWin(st));
+  const f = fwTry(() => st.win.call("frame"), [0, 0, 0, 0]) || [0, 0, 0, 0];
+  const H = Number(f[3]) || 0;
+  const b = fwTry(() => st.bottomBar.call("frame"), [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]) || [0, 0, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
+  // 关闭时白条只向上挪 4px（和滑动时同样的幅度），整窗再放慢淡出
+  fwAnimTo(st, "bar", [b[0], H - FW_BAR_INSET - FW_BAR_TOUCH_H - FW_BAR_TRAVEL, b[2], b[3]], 0.34, 2);
+  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.52, 2, () => fwCloseWin(st));
 }
 function fwCloseWin(st) {
   if (!st) return;

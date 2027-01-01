@@ -1,10 +1,10 @@
 {
  "id": "com.johnherry.floatwindow",
  "name": "小窗 Pro",
- "version": "2.3.0",
+ "version": "2.4.0",
  "author": "John Herry",
  "section": "多任务",
- "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。2.3 版：窗口上下各留 28pt 专门给小白条，应用画面不会延伸到白条触摸区下面（滑动/推开小白条不会误触应用）；左右下角改为贴合圆角外侧的白色圆弧白条；贴边小图标使用打开应用的真实图标（取不到时回退应用名首字），并且只露出图标的一半、另一半藏在屏幕外；小白条与窗口动画放慢并加入回弹/阻尼弹簧，拖动更柔和、松手更有弹性。顶部白条按住拖动=移动窗口（平滑跟手+惯性），拖到左右边缘松手=缩成半隐藏图标贴边（点图标还原，拖图标换边），双击=全屏/还原；底部白条上推=关闭（带头收起动画），下滑=全屏/再下滑还原；下角弧形白条拖动=等比缩放。横屏游戏自动横屏，窗口默认宽约屏宽 40%、总高不超过屏高 56%。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — no MilkyWay needed. 2.3 adds: 28pt top/bottom gutters reserved for the pills so swiping them never touches app content; corner pills are now arcs hugging the outside of the rounded corners; the edge-snapped mini icon shows the real app icon and only half of it stays on screen (the other half hidden off-screen); slower, springier animations. Top pill: drag to move, drag to a side edge and release to snap into the half-hidden icon, double-tap for fullscreen. Bottom pill: swipe up to close, swipe down for fullscreen. Corner arcs: drag to resize proportionally. Landscape-only games open in landscape.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Bản 2.3: chừa 28pt trên/dưới cho thanh trắng để không vô tình chạm vào ứng dụng; thanh góc dưới là cung tròn bám ngoài góc bo; biểu tượng thu gọn dùng biểu tượng thật của ứng dụng và chỉ hiện một nửa (nửa kia ẩn ngoài màn hình); hiệu ứng chậm hơn, mượt và có đàn hồi hơn. Thanh trên: kéo để di chuyển, kéo ra mép rồi thả để thu thành biểu tượng nửa ẩn, nhấn đúp để toàn màn hình. Thanh dưới: vuốt lên để đóng, vuốt xuống để toàn màn hình. Cung góc dưới: kéo để đổi kích thước theo tỷ lệ.",
+ "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。2.4 版：去掉上下垫色的留白带，应用画面铺满整窗，小白条直接浮在应用自己的顶部/底部区域上，背景颜色与应用完全一致，窗口高度回到应用自身比例（默认 157×340，比 2.3 短 56pt，不再细长）；小白条滑动幅度限制在 3-5px（最多位移 4px 并轻微拉长），关闭时白条也只上移 4px 再放慢淡出；弹簧动画更慢更灵动；上下白条更灵敏（滑动 9px 或轻甩 180 即关闭/全屏），左右下角弧形白条触摸区 44pt 且缩放增益 1.8 倍，小动作即可调整大小；贴边小图标仍为应用真实图标且只露一半。顶部白条按住拖动=移动窗口（拖到左右边缘松手=缩成半隐藏图标，双击=全屏/还原）；底部白条上推=关闭，下滑=全屏/再下滑还原；下角弧形白条拖动=等比缩放。横屏游戏自动横屏。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — no MilkyWay needed. 2.4 removes the solid top/bottom padding band: the app view now fills the whole window, pills float over the app's own top/bottom areas so the background matches exactly, and the window keeps the app's own aspect (157×340 default, 56pt shorter). Pills only travel 4px with a slight stretch; closing slides the pill up 4px then fades slowly with springier easing. Swipes are much more sensitive (9px or 180 velocity closes / goes fullscreen), corner arcs have a 44pt hit area with 1.8× resize gain. Real app icon snapped to the edge, half hidden off-screen. Top pill: drag to move, snap to an edge to shrink into the icon, double-tap for fullscreen. Bottom pill: swipe up to close, swipe down for fullscreen. Corner arcs: drag to resize proportionally.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Bản 2.4 bỏ dải đệm màu ở trên/dưới: nội dung ứng dụng phủ kín cửa sổ, thanh trắng nổi trên vùng trên/dưới của chính ứng dụng nên màu nền giống hệt, cửa sổ theo tỷ lệ ứng dụng (mặc định 157×340, ngắn hơn 56pt). Thanh chỉ di chuyển 4px kèm giãn nhẹ; khi đóng thanh trượt lên 4px rồi mờ dần chậm hơn, hiệu ứng lò xo mềm hơn. Vuốt nhạy hơn (9px hoặc vận tốc 180 là đóng/toàn màn hình), cung góc dưới vùng chạm 44pt với hệ số phóng 1.8. Biểu tượng thu gọn là biểu tượng thật, chỉ hiện một nửa. Thanh trên: kéo để di chuyển, thả sát mép để thu thành biểu tượng, nhấn đúp để toàn màn hình. Thanh dưới: vuốt lên để đóng, vuốt xuống để toàn màn hình. Cung góc dưới: kéo để đổi kích thước theo tỷ lệ.",
  "prefs": [
   {
    "key": "enabled",
@@ -79,7 +79,7 @@
   },
   {
    "kind": "note",
-   "title": "操作：顶部小白条按住拖动=移动窗口（顺滑缓动+惯性），拖到左右边缘松手=缩成应用真实图标贴边（只露一半，点图标还原，拖图标换边），双击=全屏/还原；底部小白条向上推=关闭（带头收起动画），向下滑=全屏（再下滑还原），没到位松手会回弹；左右下角圆弧白条按住拖动=等比缩放。窗口上下各留出 28pt 给小白条，滑动时不会误触应用内容。"
+   "title": "操作：顶部小白条按住拖动=移动窗口（拖到左右边缘松手=缩成应用真实图标贴边、只露一半，点图标还原，拖图标换边），双击=全屏/还原；底部小白条向上轻推（约9px）或轻甩=关闭，向下滑=全屏（再下滑还原）；左右下角弧形白条按住轻拖即可等比缩放（1.8 倍灵敏度）。应用画面铺满整窗，小白条浮在应用自己的顶部/底部背景上，背景颜色与应用一致；窗口默认 157×340。"
   },
   {
    "kind": "note",

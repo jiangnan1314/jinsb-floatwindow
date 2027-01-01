@@ -95,7 +95,7 @@ jinsb 常驻运行时 (SpringBoard)
 |---|---|
 | 仓库 | https://github.com/jiangnan1314/jinsb-floatwindow |
 | 单文件源（raw） | https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json |
-| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@main/repo.json |
+| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.0/repo.json |
 | Pages 站点（源地址 + 介绍页） | https://jiangnan1314.github.io/jinsb-floatwindow/ |
 
 ---
@@ -106,7 +106,7 @@ jinsb 常驻运行时 (SpringBoard)
 
 1. 打开 jinsb → **Sources** 标签 → 右上角 `+` → 粘贴直链：
    `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
-   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@main/repo.json`）
+   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.0/repo.json`）
 2. 刷新源 → 找到 **小窗 Pro**（2.0.0）→ 安装。
 3. jinsb → **Tweaks** 页：确认「小窗 Pro」开启；**建议把内置 MilkyWay 关掉**（不是必须，但关掉后只有一套手势与一套窗口样式）→ 点一次 **Inject**。
    - 若之前装过 1.0.0，先卸载/更新到 2.0.0 再 Inject。

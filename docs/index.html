@@ -37,6 +37,8 @@
   .card h2 .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; margin-right: 8px; vertical-align: 1px; }
   .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px 30px; }
   .url { display: flex; gap: 8px; align-items: stretch; }
+  .tag { font-size: 12px; color: var(--muted); margin: 0 0 6px 2px; }
+  .tag.alt { margin-top: 12px; }
   .url code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); }
   button.copy { flex: none; border: 1px solid transparent; border-radius: 10px; padding: 0 14px; font: 600 13px/1 inherit; color: #fff; background: var(--accent); cursor: pointer; transition: transform .08s, opacity .15s; }
   button.copy:active { transform: scale(.97); }
@@ -83,9 +85,15 @@
   <section class="card">
     <h2><span class="n">1</span>方式一 · 单文件源（最推荐）</h2>
     <p class="hint">一个 JSON 就含全部脚本与图标。复制下面的直链，在 jinsb 里添加即可。</p>
+    <div class="tag">主直链 · GitHub raw</div>
     <div class="url">
       <code id="u1">https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json</code>
       <button class="copy" data-copy="u1">复制</button>
+    </div>
+    <div class="tag alt">备用直链 · jsDelivr CDN（raw 打不开时用这条）</div>
+    <div class="url">
+      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@main/repo.json</code>
+      <button class="copy" data-copy="u3">复制</button>
     </div>
   </section>
 

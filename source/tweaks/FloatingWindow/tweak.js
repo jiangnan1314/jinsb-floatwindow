@@ -3,7 +3,7 @@
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.6.0";
+const FW_VERSION = "2.6.1";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_TOP_R = 0.14;          // 顶部小白条可见宽度占窗口宽的比例（参考样式）
 const FW_PILL_BOT_R = 0.22;          // 底部小白条可见宽度比例（比顶部略长）
@@ -13,8 +13,8 @@ const FW_PILL_BOT_MIN = 26;          // 底部小白条最小/最大宽度
 const FW_PILL_BOT_MAX = 46;
 const FW_PILL_H = 4;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 72;           // 小白条触摸区宽度（更大更好按）
-const FW_BAR_TOUCH_H = 14;           // 小白条触摸区高度（更薄，尽量少盖住应用内容）
-const FW_BAR_INSET = 0;              // 小白条触摸区完全贴住窗口上下边缘
+const FW_BAR_TOUCH_H = 20;           // 小白条触摸区高度（恢复灵敏触摸）
+const FW_BAR_INSET = 3;              // 小白条距窗口边缘 3px（太贴边会不灵敏）
 const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
 const FW_SWIPE_CLOSE = 7;            // 底部小白条上推关闭阈值（更灵敏）
 const FW_SWIPE_FULL = 7;             // 底部小白条下滑全屏阈值（更灵敏）
@@ -544,10 +544,10 @@ function fwMakeArcLayer() {
   fwTry(() => sh.call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   return sh;
 }
-// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），紧贴窗口上下边缘（只露 4pt）
+// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），离窗口边缘约 4px（太贴边不好按）
 function fwPillFrame(W, top) {
   const w = fwClamp(Math.round(W * (top ? FW_PILL_TOP_R : FW_PILL_BOT_R)), top ? FW_PILL_TOP_MIN : FW_PILL_BOT_MIN, top ? FW_PILL_TOP_MAX : FW_PILL_BOT_MAX);
-  return [(FW_BAR_TOUCH_W - w) / 2, top ? 0 : FW_BAR_TOUCH_H - FW_PILL_H, w, FW_PILL_H];
+  return [(FW_BAR_TOUCH_W - w) / 2, top ? 1 : FW_BAR_TOUCH_H - FW_PILL_H - 1, w, FW_PILL_H];
 }
 function fwBuildChrome(st, frame) {
   const W = frame[2], H = frame[3];
@@ -1085,8 +1085,8 @@ function fwLayoutWin(st) {
   }
   if (st.content) {
     const m = st.metrics || { refW: 1, refH: 1, dispW: 1, dispH: 1, angle: 0 };
-    // 软件画面等比放大铺满整窗（aspect fill），超出部分被圆角裁剪——打开即是软件本身覆盖小窗，不留色块
-    const sc = Math.max(W / Math.max(1, m.dispW), stageH / Math.max(1, m.dispH));
+    // 软件画面等比缩放完整显示（aspect fit）：整个界面全部落在窗口内，不裁切任何内容
+    const sc = Math.min(W / Math.max(1, m.dispW), stageH / Math.max(1, m.dispH));
     const a = m.angle || 0, cos = Math.cos(a), sin = Math.sin(a);
     fwTry(() => st.content.call("setBounds:", [0, 0, m.refW, m.refH]));
     fwTry(() => st.content.call("setCenter:", [W / 2, stageH / 2]));

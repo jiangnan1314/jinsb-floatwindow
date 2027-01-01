@@ -1,4 +1,4 @@
-# 小窗 Pro（Floating Window for jinsb）2.6.0
+# 小窗 Pro（Floating Window for jinsb）2.6.1
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
 
@@ -9,7 +9,14 @@
 | 小窗打开后有颜色填充而不是软件完全打开 | 内容缩放从「等比缩小留边」（aspect fit）改为「**等比放大铺满整窗**」（aspect fill，`Math.max`）：应用画面始终完全覆盖窗口，超出部分被圆角 `clipsToBounds` 裁剪，**不再有任何背景色块填充**。 |
 | 弧形把手 3 秒隐藏后，重新触碰无法继续调整大小 | 自动隐藏现在**只隐藏弧线图层**（`gripLShape/gripRShape`），44pt 触摸视图保持响应：弧条隐藏后直接触碰下角 → `fwOnGripPan` 立即触发 `fwShowGrips`（0.30s 淡入）且**同一手势即可继续缩放**。 |
 | 动画生硬卡顿，要按机型最高帧率运行 | 动画驱动从 `every(0.016)` 定时器改为 **CADisplayLink 主线程垂直同步**：`displayLinkWithTarget:` 挂 FWTarget 的 `fwDisplayTick:`，加入 mainRunLoop（NSRunLoopCommonModes），`setPreferredFrameRateRange:` 设为 `UIScreen maximumFramesPerSecond`（ProMotion 120Hz 跑满 120），按**真实帧间隔**（timestamp 差值，上限 50ms）推进动画；空闲自动 `setPaused` 省电；引擎不可用自动回退 `every` 定时器。 |
-| 小白条显示/触摸位置再贴边，少挡应用内容 | 触摸区 72×20 → **72×14**，inset 2 → **0**（完全贴住窗口上下边缘）；可见抓手不再居中而是**贴边只露 4pt**（顶 y=0 / 底对齐窗口底缘）。 |
+| 小白条显示/触摸位置再贴边，少挡应用内容 | 触摸区 72×20 → **72×14**，inset 2 → **0**（完全贴住窗口上下边缘）；可见抓手不再居中而是**贴边只露 4pt**（顶 y=0 / 底对齐窗口底缘）。
+
+## 〇一、2.6.1 修复（2.6 真机翻车的两项）
+
+| 2.6 真机问题 | 2.6.1 的做法 |
+|---|---|
+| 微信初始界面登录/注册按钮被裁掉（aspect fill 放大裁剪） | 内容缩放改回**等比缩小完整显示**（aspect fit，`Math.min`）：`sc = min(W/dispW, stageH/dispH)`，整个应用界面全部落在窗口内，不裁切任何内容；窗口背景与应用同色，左右/上下露出的边看起来仍是应用背景。 |
+| 小白条太贴边、触控一点不灵敏（inset 0 + 触摸区 14pt） | `FW_BAR_INSET = 3`（离窗口上下边缘 3px）、`FW_BAR_TOUCH_H` 恢复 **20pt**；可见抓手离边 4px（`fwPillFrame` 相对 y=1）。 |
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
 
@@ -62,17 +69,17 @@ build/mock_v2.js                          Node vm 模拟运行时测试（158 �
 ```
 
 - 主直链：https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json
-- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.6.0/repo.json
+- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.6.1/repo.json
 - 网页源 / 介绍页：https://jiangnan1314.github.io/jinsb-floatwindow/
 - 仓库：https://github.com/jiangnan1314/jinsb-floatwindow
 
 ## 五、安装与更新
 
 1. jinsb → 源管理 → 添加/使用上述直链或网页源。
-2. 刷新源 → 找到 **小窗 Pro**（2.6.0）→ 安装。
+2. 刷新源 → 找到 **小窗 Pro**（2.6.1）→ 安装。
 3. 重新 Inject（常驻模式）。若之前装过旧版，先更新再 Inject。
 
-## 六、验证结果（本地模拟，158 项断言全过）
+## 六、验证结果（本地模拟，158 项断言全过，2.6.1 复验通过）
 
 - 2.6 新增：内容 aspect fill 铺满整窗（157 宽全占、超出高度裁剪，缩放后仍铺满）；小白条触摸区 72×14 贴边 0pt、抓手贴边只露 4pt；弧形把手自动隐藏后**触摸区保持响应**、触碰下角拖动立即恢复缩放并重新显示弧条；**CADisplayLink 帧率驱动**（创建于 FWTarget、回调 fwDisplayTick:、preferredFrameRateRange=[120,120,120]、加入 mainRunLoop、空闲暂停、全屏动画由其驱动完成）。
 

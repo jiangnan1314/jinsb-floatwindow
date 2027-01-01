@@ -72,13 +72,13 @@
     <img src="icon.png" alt="小窗 Pro 图标">
     <div>
       <h1>小窗 Pro · Floating Window</h1>
-      <p class="sub">jinsb 注入版 iOS 独立小窗引擎：应用画面铺满整窗、小白条浮在应用自己的背景上（<b>不再垫色块</b>），拖到边缘自动缩成<b>应用真实图标贴边（只露一半）</b>，下角<b>弧形白条</b>轻拖缩放，<b>4px 限幅 + 弹簧动画</b>更灵动；横屏游戏自动横屏，<b>不依赖</b>内置 MilkyWay。</p>
+      <p class="sub">jinsb 注入版 iOS 独立小窗引擎：应用画面<b>等比缩放完整显示</b>（整个界面不裁切），拖到边缘自动缩成<b>应用真实图标贴边（只露一半）</b>，拖到边缘自动缩成<b>应用真实图标贴边（只露一半）</b>，下角<b>弧形白条</b>轻拖缩放，<b>4px 限幅 + 弹簧动画</b>更灵动；横屏游戏自动横屏，<b>不依赖</b>内置 MilkyWay。</p>
       <div class="badges">
         <span class="badge">iOS 27.0–27.2</span>
         <span class="badge">jinsb 2.x</span>
         <span class="badge">无需越狱</span>
         <span class="badge">独立引擎</span>
-        <span class="badge">版本 2.6.0</span>
+        <span class="badge">版本 2.6.1</span>
       </div>
     </div>
   </header>
@@ -93,7 +93,7 @@
     </div>
     <div class="tag alt">备用直链 · jsDelivr CDN（raw 打不开时用这条）</div>
     <div class="url">
-      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.6.0/repo.json</code>
+      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.6.1/repo.json</code>
       <button class="copy" data-copy="u3">复制</button>
     </div>
   </section>
@@ -111,12 +111,12 @@
     <h2><span class="n">3</span>在 jinsb 中安装</h2>
     <ol>
       <li>jinsb → <b>Sources</b> 标签 → 右上角 <span class="kbd">+</span> → 粘贴上面任一地址。</li>
-      <li>刷新源，找到 <b>小窗 Pro</b>（2.6.0）→ 安装。</li>
+      <li>刷新源，找到 <b>小窗 Pro</b>（2.6.1）→ 安装。</li>
       <li>确认 <b>Tweaks</b> 页里 <b>小窗 Pro</b> 已开启；建议把内置 <b>MilkyWay</b> 关掉（避免两套长按手势并存）→ 点一次 <b>Inject</b>。</li>
       <li>上滑进多任务 → <b>长按应用卡片 0.45 秒</b>开小窗；或主屏长按图标 → <b>“小窗打开”</b>。</li>
-      <li>软件画面<b>等比放大铺满整窗</b>（超出部分被圆角裁剪）：打开小窗就是应用本身完全覆盖窗口，不再有任何背景色块填充；窗口高度为<b>固定比例</b>，默认 <b>157×267</b>（横屏 322×169），不随屏幕比例。</li>
+      <li>软件画面<b>等比缩放完整显示</b>：整个应用界面（含登录/注册按钮等边缘内容）全部落在窗口内、<b>不裁切任何内容</b>；窗口为<b>固定比例</b>，默认 <b>157×267</b>（横屏 322×169），不随屏幕比例。</li>
       <li>顶部<b>小白条</b>：按住拖动移动窗口（柔和跟手 + 惯性），拖到左右边缘松手 → 自动缩成<b>应用真实图标贴边，只露一半在屏幕内</b>（点图标还原，拖图标换边），双击 = 全屏 / 还原。</li>
-      <li>上下<b>小白条</b>为 iOS 抓手式<b>灰色</b>短条：顶部短（约窗口宽 14%）、底部略长（约 22%），触摸区收窄为 72×14 并<b>完全贴住窗口边缘</b>，可见抓手只露 4pt，尽量少挡应用内容；底部白条向上轻推（约 7px 或轻甩）即关闭，向下轻滑即全屏（再下滑还原）；滑动时白条<b>最多只动 4px</b> 并轻微拉长，关闭时只上移 4px 再缓慢淡出。</li>
+      <li>上下<b>小白条</b>为 iOS 抓手式<b>灰色</b>短条：顶部短（约窗口宽 14%）、底部略长（约 22%），触摸区 <b>72×20</b>、<b>离窗口上下边缘 3px</b>（可见抓手离边 4px），触控灵敏又不挡内容；底部白条向上轻推（约 7px 或轻甩）即关闭，向下轻滑即全屏（再下滑还原）；滑动时白条<b>最多只动 4px</b> 并轻微拉长，关闭时只上移 4px 再缓慢淡出。</li>
       <li>左右<b>下角白色短弧把手</b>（70° 短弧贴住圆角）：按住轻拖等比调整大小；<b>不触摸 3 秒自动淡出隐藏</b>（只藏弧线、触摸区保持响应），<b>重新触碰下角立即重新显示并可继续调整大小</b>。</li>
       <li>动画由 <b>CADisplayLink 垂直同步驱动</b>，按机型最高刷新率（60/120Hz ProMotion）满帧运行、按真实帧间隔推进，流畅不卡顿；横屏游戏/应用会自动请求横屏并以横屏比例开窗。</li>
     </ol>
@@ -126,7 +126,7 @@
     <h2>包信息</h2>
     <div class="meta">
       <div class="wide"><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
-      <div><dt>版本 / 体积</dt><dd>2.6.0 · 87 KB</dd></div>
+      <div><dt>版本 / 体积</dt><dd>2.6.1 · 87 KB</dd></div>
       <div><dt>设置项</dt><dd>12 项（入口 / 外观 / 尺寸 / 保活…）</dd></div>
       <div><dt>内置外观</dt><dd>5 套（玄夜 / 霜白 / 石墨 / 深海 / 樱粉）· 固定比例窗口 · 画面铺满无色块 · CADisplayLink 满帧动画 · 灰色抓手小白条 · 可自动隐藏且触碰恢复的白色短弧把手 · 贴边半隐藏真实应用图标</dd></div>
     </div>
@@ -134,11 +134,11 @@
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow">GitHub 仓库</a>
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow/blob/main/README.md">说明文档</a>
       <a class="btn" href="repo.json">repo.json（内联源）</a>
-      <a class="btn" href="packages/com.johnherry.floatwindow-2.6.0.json">分包 JSON</a>
+      <a class="btn" href="packages/com.johnherry.floatwindow-2.6.1.json">分包 JSON</a>
     </div>
   </section>
 
-  <footer>小窗 Pro 2.6.0 · 独立浮窗引擎（不依赖 MilkyWay）· 软件画面铺满整窗无色块 · CADisplayLink 满帧动画 · 弧形把手隐藏后可再触碰缩放 · 小白条贴边少遮挡 · 贴边半隐藏真实图标</footer>
+  <footer>小窗 Pro 2.6.1 · 独立浮窗引擎（不依赖 MilkyWay）· 软件画面等比缩放完整显示不裁切 · CADisplayLink 满帧动画 · 弧形把手隐藏后可再触碰缩放 · 小白条离边 3px 触控灵敏 · 贴边半隐藏真实图标</footer>
 </div>
 <script>
   document.querySelectorAll('button.copy').forEach(function (btn) {

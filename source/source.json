@@ -1,5 +1,5 @@
 {
-  "name": "小窗 Pro · Floating Window",
-  "description": "jinsb 注入版 iOS 小窗（浮动窗口）：由脚本守护 MilkyWay 引擎、补挂多任务长按、必要时用 JS 直接开窗，并附带 15 套窗口外观主题。无需越狱。",
-  "icon": "icon.png"
+ "name": "小窗 Pro · Floating Window",
+ "description": "jinsb 注入版 iOS 独立小窗引擎：窗口外观、标题栏、按钮、手势与场景托管全部自研，不依赖内置 MilkyWay。无需越狱。",
+ "icon": "icon.png"
 }

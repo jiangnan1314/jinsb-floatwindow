@@ -1,156 +1,89 @@
 {
-  "id": "com.johnherry.floatwindow",
-  "name": "小窗 Pro",
-  "version": "1.0.0",
-  "author": "John Herry × Alaaaya（jinsb 注入适配）",
-  "section": "多任务",
-  "description": "作者：John Herry × Alaaaya — 不越狱的 iOS 小窗（浮动窗口）：基于 jinsb 2.x 注入的 MilkyWay 引擎，由脚本守护引擎、补挂切换器长按、必要时用 JS 直接开窗，并附带 15 套窗口外观主题（液态玻璃、Stage Manager、Island、Polaroid、Windows 11、Cyber、Sticker 等）。用法：打开任意应用→上滑进多任务→长按应用卡片；或在主屏长按图标→“Open in Window”。\n🇬🇧 EN: Jailbreak-free iOS floating windows (小窗): runs on jinsb 2.x injection, bootstraps the MilkyWay engine, attaches the app-switcher long-press, opens windows from JavaScript when the native gesture is missing, and adds 15 full window themes (Liquid Glass, Stage Manager, Island, Polaroid, Windows 11, Cyber, Sticker…). Usage: open an app → app switcher → long-press its card; or long-press the home-screen icon → “Open in Window”.\n🇻🇳 VI: Cửa sổ nổi iOS không cần jailbreak: chạy bằng inject của jinsb 2.x, giữ cho engine MilkyWay hoạt động, tự gắn thao tác nhấn giữ trong trình chuyển ứng dụng, mở cửa sổ trực tiếp bằng JavaScript khi thiếu cử chỉ gốc, kèm 15 bộ giao diện cửa sổ (Liquid Glass, Stage Manager, Island, Polaroid, Windows 11, Cyber, Sticker…). Cách dùng: mở ứng dụng → trình chuyển ứng dụng → nhấn giữ thẻ ứng dụng; hoặc nhấn giữ icon trên màn hình chính → “Open in Window”.",
-  "prefs": [
-    {
-      "key": "enabled",
-      "title": "开启小窗增强（总开关）",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "kind": "note",
-      "title": "本包通过 jinsb 注入工作，无需越狱。它依赖 jinsb 内置的 MilkyWay 引擎（Tweaks 页默认已开）。开启方法：上滑进入多任务 → 长按应用卡片；或主屏长按图标 → “Open in Window”。关闭本开关只会还原窗口外观与自动挂载，不会卸载引擎。"
-    },
-    {
-      "key": "theme",
-      "title": "窗口主题（整套外观）",
-      "kind": "choice",
-      "default": "liquid · 液态玻璃",
-      "options": [
-        "liquid · 液态玻璃",
-        "clear · 清透玻璃",
-        "dark · 暗夜玻璃",
-        "macos · macOS",
-        "neon · 霓虹",
-        "minimal · 极简",
-        "pastel · 马卡龙",
-        "solid · 纯色直角",
-        "custom · 自定义（用下方单项）",
-        "stage · Stage Manager",
-        "island · 灵动岛",
-        "polaroid · 拍立得",
-        "win11 · Windows 11",
-        "cyber · 赛博",
-        "sticker · 贴纸"
-      ]
-    },
-    {
-      "key": "glassStyle",
-      "title": "玻璃/模糊材质（仅自定义主题）",
-      "kind": "choice",
-      "default": "liquid · 液态玻璃",
-      "options": [
-        "liquid · 液态玻璃",
-        "clear · 清透玻璃",
-        "ultraThin · 超薄模糊",
-        "dark · 深色模糊",
-        "light · 浅色模糊",
-        "off · 关闭模糊"
-      ]
-    },
-    {
-      "key": "cornerRadius",
-      "title": "圆角半径（仅自定义主题）",
-      "kind": "slider",
-      "default": 30,
-      "min": 0,
-      "max": 40,
-      "step": 1
-    },
-    {
-      "key": "shadowOn",
-      "title": "窗口投影（仅自定义主题）",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "borderWidth",
-      "title": "描边宽度（仅自定义主题）",
-      "kind": "slider",
-      "default": 0.5,
-      "min": 0,
-      "max": 3,
-      "step": 0.1
-    },
-    {
-      "key": "borderColor",
-      "title": "描边颜色 #RRGGBBAA（仅自定义主题）",
-      "kind": "text",
-      "default": "FFFFFF55"
-    },
-    {
-      "key": "titleBarStyle",
-      "title": "标题栏样式（仅自定义主题）",
-      "kind": "choice",
-      "default": "pill · 玻璃胶囊",
-      "options": [
-        "pill · 玻璃胶囊",
-        "minimal · 细线分隔",
-        "hidden · 隐藏标题栏"
-      ]
-    },
-    {
-      "key": "accentColor",
-      "title": "强调色 #RRGGBBAA（仅自定义主题）",
-      "kind": "text",
-      "default": "0A84FFCC"
-    },
-    {
-      "key": "animStyle",
-      "title": "开窗动画（仅自定义主题）",
-      "kind": "choice",
-      "default": "spring · 弹性",
-      "options": [
-        "spring · 弹性",
-        "fade · 淡入",
-        "none · 无动画"
-      ]
-    },
-    {
-      "key": "windowOpacity",
-      "title": "窗口不透明度（仅自定义主题）",
-      "kind": "slider",
-      "default": 1,
-      "min": 0.5,
-      "max": 1,
-      "step": 0.05
-    },
-    {
-      "kind": "note",
-      "title": "主题选好上面 15 套之一即整套生效；只有选“custom · 自定义”时，下方的单项（材质、圆角、投影、描边、标题栏、动画、透明度）才会被使用。"
-    },
-    {
-      "key": "engineGuard",
-      "title": "注入守护：自动补建宿主窗口并挂载长按",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "attachGesture",
-      "title": "为多任务卡片自动挂长按手势（只在引擎没挂时补挂）",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "jsOpen",
-      "title": "引擎手势缺失时用 JS 直接开窗（兜底）",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "key": "launchIfNeeded",
-      "title": "应用不在后台时先挂起启动再开窗",
-      "kind": "switch",
-      "default": true
-    },
-    {
-      "kind": "note",
-      "title": "故障排查：若长按没反应，先到 jinsb → Tweaks 确认 MilkyWay 已开并重新 Inject；若日志提示找不到 MWWindowView，说明 jinsb 版本过旧（需 2.x 以上，推荐 2.6.0）。本脚本只调用公开类与方法，出错会写入 jinsb 日志而不会让 SpringBoard 退出。"
-    }
-  ]
+ "id": "com.johnherry.floatwindow",
+ "name": "小窗 Pro",
+ "version": "2.0.0",
+ "author": "John Herry",
+ "section": "多任务",
+ "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。窗口外观、标题栏、按钮、手势全部由本包自己绘制与实现：多任务界面长按应用卡片（0.45 秒）开窗，或主屏长按图标 → “小窗打开”；拖标题栏移动、拖右下角圆钮等比缩放、双击标题栏或点 ⤢ 放大还原、点 ✕ 关闭。窗口尺寸按屏幕比例自动计算（默认屏宽 45%，高度不超过屏高 62%），不会超出屏幕。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — does not use the built-in MilkyWay tweak. Long-press an app card in the switcher (0.45 s) or long-press a home-screen icon → “Open in Window”; drag the title bar to move, drag the bottom-right knob to resize, double-tap the bar or tap ⤢ to maximize, tap ✕ to close.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Nhấn giữ thẻ ứng dụng (0.45 giây) hoặc nhấn giữ icon → “小窗打开”; kéo thanh tiêu đề để di chuyển, kéo nút góc dưới phải để đổi kích thước, nhấn đúp để phóng to, nhấn ✕ để đóng.",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "开启小窗（总开关）",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "cardGesture",
+   "title": "多任务卡片：长按 0.45 秒开窗",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "iconMenu",
+   "title": "主屏图标菜单：新增“小窗打开”",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "本包是独立引擎：窗口、按钮、手势都是自己画的，不调用内置 MilkyWay。若 jinsb → Tweaks 里 MilkyWay 仍开着，本包会接管它的长按入口；为避免两套手势并存，建议把 MilkyWay 关掉后重新 Inject。"
+  },
+  {
+   "key": "style",
+   "title": "窗口外观",
+   "kind": "choice",
+   "default": "midnight · 玄夜黑",
+   "options": [
+    "midnight · 玄夜黑",
+    "frost · 霜白",
+    "graphite · 石墨",
+    "ocean · 深海蓝",
+    "rose · 樱粉"
+   ]
+  },
+  {
+   "key": "widthRatio",
+   "title": "默认窗口宽度（占屏宽比例，越小窗越小）",
+   "kind": "slider",
+   "default": 0.45,
+   "min": 0.4,
+   "max": 0.72,
+   "step": 0.01
+  },
+  {
+   "key": "cornerRadius",
+   "title": "窗口圆角",
+   "kind": "slider",
+   "default": 20,
+   "min": 8,
+   "max": 32,
+   "step": 1
+  },
+  {
+   "key": "shadowOn",
+   "title": "窗口投影",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "keyboard",
+   "title": "用 SpringBoard 场景视图承载画面（键盘可用；失败自动回退）",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "key": "keepAlive",
+   "title": "后台保活（保持应用运行与画面刷新）",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "操作：拖标题栏移动；拖右下角圆钮等比缩放（保持比例）；双击标题栏或点 ⤢ 放大/还原；点 ✕ 关闭。默认窗口约为屏宽 45%、整屏等比缩放，高度不会超过屏高 62%。"
+  },
+  {
+   "kind": "note",
+   "title": "排查：长按没反应请看 jinsb 日志里 [小窗] 开头的行。若提示“找不到场景”，等应用启动后再试；若画面异常，可关闭“用 SpringBoard 场景视图”改用图层容器。改完设置后重新 Inject 生效。"
+  }
+ ]
 }

@@ -1,0 +1,18 @@
+{
+ "name": "小窗 Pro · Floating Window",
+ "description": "jinsb 注入版 iOS 小窗（浮动窗口）：由脚本守护 MilkyWay 引擎、补挂多任务长按、必要时用 JS 直接开窗，并附带 15 套窗口外观主题。无需越狱。",
+ "packages": [
+  {
+   "id": "com.johnherry.floatwindow",
+   "name": "小窗 Pro",
+   "version": "1.0.0",
+   "author": "John Herry × Alaaaya（jinsb 注入适配）",
+   "description": "作者：John Herry × Alaaaya — 不越狱的 iOS 小窗（浮动窗口）：基于 jinsb 2.x 注入的 MilkyWay 引擎，由脚本守护引擎、补挂切换器长按、必要时用 JS 直接开窗，并附带 15 套窗口外观主题（液态玻璃、Stage Manager、Island、Polaroid、Windows 11、Cyber、Sticker 等）。用法：打开任意应用→上滑进多任务→长按应用卡片；或在主屏长按图标→“Open in Window”。\n🇬🇧 EN: Jailbreak-free iOS floating windows (小窗): runs on jinsb 2.x injection, bootstraps the MilkyWay engine, attaches the app-switcher long-press, opens windows from JavaScript when the native gesture is missing, and adds 15 full window themes (Liquid Glass, Stage Manager, Island, Polaroid, Windows 11, Cyber, Sticker…). Usage: open an app → app switcher → long-press its card; or long-press the home-screen icon → “Open in Window”.\n🇻🇳 VI: Cửa sổ nổi iOS không cần jailbreak: chạy bằng inject của jinsb 2.x, giữ cho engine MilkyWay hoạt động, tự gắn thao tác nhấn giữ trong trình chuyển ứng dụng, mở cửa sổ trực tiếp bằng JavaScript khi thiếu cử chỉ gốc, kèm 15 bộ giao diện cửa sổ (Liquid Glass, Stage Manager, Island, Polaroid, Windows 11, Cyber, Sticker…). Cách dùng: mở ứng dụng → trình chuyển ứng dụng → nhấn giữ thẻ ứng dụng; hoặc nhấn giữ icon trên màn hình chính → “Open in Window”.",
+   "section": "多任务",
+   "file": "packages/com.johnherry.floatwindow-1.0.0.json",
+   "sha256": "ea256dd567249999fe17ef75d47fe41903e9d2bff0c23356dee57e4f5981d349",
+   "icon": "icons/com.johnherry.floatwindow.png"
+  }
+ ],
+ "icon": "icon.png"
+}

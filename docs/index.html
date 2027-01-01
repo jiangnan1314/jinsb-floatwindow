@@ -78,7 +78,7 @@
         <span class="badge">jinsb 2.x</span>
         <span class="badge">无需越狱</span>
         <span class="badge">独立引擎</span>
-        <span class="badge">版本 2.9.0</span>
+        <span class="badge">版本 2.9.1</span>
       </div>
     </div>
   </header>
@@ -93,7 +93,7 @@
     </div>
     <div class="tag alt">备用直链 · jsDelivr CDN（raw 打不开时用这条）</div>
     <div class="url">
-      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.9.0/repo.json</code>
+      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.9.1/repo.json</code>
       <button class="copy" data-copy="u3">复制</button>
     </div>
   </section>
@@ -111,13 +111,13 @@
     <h2><span class="n">3</span>在 jinsb 中安装</h2>
     <ol>
       <li>jinsb → <b>Sources</b> 标签 → 右上角 <span class="kbd">+</span> → 粘贴上面任一地址。</li>
-      <li>刷新源，找到 <b>小窗 Pro</b>（2.9.0）→ 安装。</li>
+      <li>刷新源，找到 <b>小窗 Pro</b>（2.9.1）→ 安装。</li>
       <li>确认 <b>Tweaks</b> 页里 <b>小窗 Pro</b> 已开启；建议把内置 <b>MilkyWay</b> 关掉（避免两套长按手势并存）→ 点一次 <b>Inject</b>。</li>
       <li>上滑进多任务 → <b>长按应用卡片 0.45 秒</b>开小窗；或主屏长按图标 → <b>“小窗打开”</b>。</li>
       <li>窗口大小参照 <b>PullOver-X 思路</b>：<b>直接获取自然 scene 画布比例</b>（<code>settings.frame</code>）决定窗口几何，默认 <b>157×340</b>（横屏 322×149），软件等比缩放后<b>整个界面完整显示、几乎铺满整窗</b>，不再有色块边或裁切。</li>
       <li>顶部<b>小白条</b>：按住拖动移动窗口（实时跟手、无惯性），拖到四角松手 → <b>缩小悬挂在该角</b>，拖向非角落屏幕边缘 → <b>应用真实图标贴边，只露一半在屏幕内</b>（点图标还原，拖图标换边），双击 = 全屏 / 还原。</li>
-      <li>上下<b>小白条</b>可见抓手距窗口边缘 <b>8px</b>，触摸范围为<b>可见抓手中心四周 6px（12×12）</b>并优先命中，<b>无动画、即时到位</b>：<b>底部白条往上拖</b>即关闭（快速轻甩也可靠触发）；<b>顶部白条拖到上下左右四角</b>松手，按当前显示大小<b>等比缩小到 0.62 并朝该角方向悬挂</b>（拖离角落恢复原大小）；拖向非角落屏幕边缘则缩成<b>一半在屏幕外的贴边应用图标</b>。</li>
-      <li>窗口在<b>四角停靠/悬挂</b>时往上/下推直接关闭，<b>往哪个方向滑就往哪个方向的屏幕外滑出消失</b>；小窗状态软件内禁止触摸，全屏展开恢复应用交互。</li>
+      <li>上下<b>小白条</b>可见抓手距窗口边缘 <b>8px</b>，触摸范围为<b>可见抓手中心四周 6px（12×12）</b>并优先命中，<b>无动画、即时到位</b>：<b>底部白条往上拖</b>即关闭（快速轻甩也可靠触发）；<b>顶部白条拖到上下左右四角</b>松手，按当前显示大小<b>等比缩小到 0.62 并朝该角方向悬挂在<b>距屏幕边缘 12px（10-14px）</b>处；<b>悬挂态禁止触摸，点击即放大还原成可操作小窗</b>；拖向非角落屏幕边缘则缩成<b>一半在屏幕外的贴边应用图标</b>。</li>
+      <li>可操作小窗在<b>四角停靠</b>时往上/下推直接关闭，<b>往哪个方向滑就往哪个方向的屏幕外滑出消失</b>；小窗状态软件内禁止触摸，全屏展开恢复应用交互。</li>
       <li>左右<b>下角白色短弧把手</b>（70° 短弧贴住圆角）：按住轻拖等比调整大小；<b>不触摸 3 秒自动淡出隐藏</b>（只藏弧线、触摸区保持响应），<b>重新触碰下角立即重新显示并可继续调整大小</b>。</li>
       <li>动画由 <b>CADisplayLink 垂直同步驱动</b>，按机型最高刷新率（60/120Hz ProMotion）满帧运行、按真实帧间隔推进，流畅不卡顿；横屏游戏/应用会自动请求横屏并以横屏比例开窗。</li>
     </ol>
@@ -127,7 +127,7 @@
     <h2>包信息</h2>
     <div class="meta">
       <div class="wide"><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
-      <div><dt>版本 / 体积</dt><dd>2.9.0 · 90 KB</dd></div>
+      <div><dt>版本 / 体积</dt><dd>2.9.1 · 91 KB</dd></div>
       <div><dt>设置项</dt><dd>12 项（入口 / 外观 / 尺寸 / 保活…）</dd></div>
       <div><dt>内置外观</dt><dd>5 套（玄夜 / 霜白 / 石墨 / 深海 / 樱粉）· 固定比例窗口 · 画面铺满无色块 · CADisplayLink 满帧动画 · 灰色抓手小白条 · 可自动隐藏且触碰恢复的白色短弧把手 · 贴边半隐藏真实应用图标</dd></div>
     </div>
@@ -135,11 +135,11 @@
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow">GitHub 仓库</a>
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow/blob/main/README.md">说明文档</a>
       <a class="btn" href="repo.json">repo.json（内联源）</a>
-      <a class="btn" href="packages/com.johnherry.floatwindow-2.9.0.json">分包 JSON</a>
+      <a class="btn" href="packages/com.johnherry.floatwindow-2.9.1.json">分包 JSON</a>
     </div>
   </section>
 
-  <footer>小窗 Pro 2.9.0 · 独立浮窗引擎（不依赖 MilkyWay）· 自然 scene 比例完整铺满 · 小白条中心 ±6px 命中 · 上拖关闭/拖角缩小悬挂/拖边变小图标/角落上下推关闭 · 方向性滑出动画 · 小窗内禁触</footer>
+  <footer>小窗 Pro 2.9.1 · 独立浮窗引擎（不依赖 MilkyWay）· 自然 scene 比例完整铺满 · 小白条中心 ±6px 命中 · 上拖关闭/拖角贴边 12px 悬挂（禁触点击放大）/拖边变小图标/角落上下推关闭 · 方向性滑出动画 · 小窗内禁触</footer>
 </div>
 <script>
   document.querySelectorAll('button.copy').forEach(function (btn) {

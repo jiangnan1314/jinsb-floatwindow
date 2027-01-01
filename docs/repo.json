@@ -5,12 +5,12 @@
   {
    "id": "com.johnherry.floatwindow",
    "name": "小窗 Pro",
-   "version": "2.0.0",
+   "version": "2.0.1",
    "author": "John Herry",
    "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。窗口外观、标题栏、按钮、手势全部由本包自己绘制与实现：多任务界面长按应用卡片（0.45 秒）开窗，或主屏长按图标 → “小窗打开”；拖标题栏移动、拖右下角圆钮等比缩放、双击标题栏或点 ⤢ 放大还原、点 ✕ 关闭。窗口尺寸按屏幕比例自动计算（默认屏宽 45%，高度不超过屏高 62%），不会超出屏幕。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — does not use the built-in MilkyWay tweak. Long-press an app card in the switcher (0.45 s) or long-press a home-screen icon → “Open in Window”; drag the title bar to move, drag the bottom-right knob to resize, double-tap the bar or tap ⤢ to maximize, tap ✕ to close.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Nhấn giữ thẻ ứng dụng (0.45 giây) hoặc nhấn giữ icon → “小窗打开”; kéo thanh tiêu đề để di chuyển, kéo nút góc dưới phải để đổi kích thước, nhấn đúp để phóng to, nhấn ✕ để đóng.",
    "section": "多任务",
-   "file": "packages/com.johnherry.floatwindow-2.0.0.json",
-   "sha256": "bff01c1769b20b74b8925db147da5f28d26670cb6abb581aa8048a066513261e",
+   "file": "packages/com.johnherry.floatwindow-2.0.1.json",
+   "sha256": "cabb1ccf2e76428a54a9a1510511a678045d1907851bc8bbc1525ee77d41ff2e",
    "icon": "icons/com.johnherry.floatwindow.png"
   }
  ],

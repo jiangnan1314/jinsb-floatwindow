@@ -1,4 +1,4 @@
-# 小窗 Pro（Floating Window for jinsb）2.0.0
+# 小窗 Pro（Floating Window for jinsb）2.0.1
 
 > 已部署：<https://github.com/jiangnan1314/jinsb-floatwindow> · Pages <https://jiangnan1314.github.io/jinsb-floatwindow/> · 单文件源 `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
 
@@ -16,7 +16,7 @@
 | 没有手势（或时有时无） | 拖动/缩放/按钮手势是 MilkyWay 在 `MWWindowView` 内部挂的；主题层重排子视图、或引擎类缺失/时序不对时，手势就不在或不响应 |
 | 小窗长度不对，太长了 | `MWWindowView initWithContentView:identifier:scene:` 把尺寸写死成 `(cvFrame.w*0.5, cvFrame.h*0.5 + titleH)`，只按场景参考尺寸的一半算，不按内容比例约束；不同场景/横竖屏下高度不可控 |
 
-结论：要"样式、手势、尺寸"三项都可控，必须把窗口引擎本身拿回来自己写。2.0 因此整体重写 `tweak.js`（约 54 KB，脚本仍跑在 jinsb 的常驻运行时里，SpringBoard 进程内 JavaScriptCore + `newClass`）。
+结论：要"样式、手势、尺寸"三项都可控，必须把窗口引擎本身拿回来自己写。2.0 因此整体重写 `tweak.js`（约 55 KB，脚本仍跑在 jinsb 的常驻运行时里，SpringBoard 进程内 JavaScriptCore + `newClass`）。
 
 ---
 
@@ -70,13 +70,13 @@ jinsb 常驻运行时 (SpringBoard)
 
 ```
 /workspace/floatwindow/            ← Git 仓库，已推送 GitHub
-├── repo.json                     ★ 单文件自包含源（约 180KB，含内联脚本与图标；脚本 54KB < 192KB 常驻上限）
+├── repo.json                     ★ 单文件自包含源（约 180KB，含内联脚本与图标；脚本 55KB < 192KB 常驻上限）
 ├── docs/                         ★ GitHub Pages 站点根（标准多文件源）
 │   ├── index.html                源介绍页（含一键复制地址）
 │   ├── repo.json
 │   ├── icon.png
 │   ├── icons/com.johnherry.floatwindow.png
-│   └── packages/com.johnherry.floatwindow-2.0.0.json
+│   └── packages/com.johnherry.floatwindow-2.0.1.json
 ├── source/                       可编辑源工程（交给 make_source.py 重建）
 │   ├── source.json
 │   ├── icon.png
@@ -95,7 +95,7 @@ jinsb 常驻运行时 (SpringBoard)
 |---|---|
 | 仓库 | https://github.com/jiangnan1314/jinsb-floatwindow |
 | 单文件源（raw） | https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json |
-| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.0/repo.json |
+| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.1/repo.json |
 | Pages 站点（源地址 + 介绍页） | https://jiangnan1314.github.io/jinsb-floatwindow/ |
 
 ---
@@ -106,10 +106,10 @@ jinsb 常驻运行时 (SpringBoard)
 
 1. 打开 jinsb → **Sources** 标签 → 右上角 `+` → 粘贴直链：
    `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
-   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.0/repo.json`）
-2. 刷新源 → 找到 **小窗 Pro**（2.0.0）→ 安装。
+   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.0.1/repo.json`）
+2. 刷新源 → 找到 **小窗 Pro**（2.0.1）→ 安装。
 3. jinsb → **Tweaks** 页：确认「小窗 Pro」开启；**建议把内置 MilkyWay 关掉**（不是必须，但关掉后只有一套手势与一套窗口样式）→ 点一次 **Inject**。
-   - 若之前装过 1.0.0，先卸载/更新到 2.0.0 再 Inject。
+   - 若之前装过 1.0.0 / 2.0.0，先更新到 2.0.1 再 Inject。
 
 **方式二：整目录托管（Pages）**
 
@@ -145,7 +145,7 @@ python3 tools/make_source.py <你的源>/source -o .
 
 已完成（本地 + 模拟运行时 `build/mock_v2.js`，**74 项断言全通过**）：
 
-1. `node --check` 语法通过；`make_source.py` 构建通过；`prefs` 的 choice 默认值在 options 内、脚本 54 KB < 常驻模式 `0x30000` 上限；包描述/作者/版本齐备。
+1. `node --check` 语法通过；`make_source.py` 构建通过；`prefs` 的 choice 默认值在 options 内、脚本 55 KB < 常驻模式 `0x30000` 上限；包描述/作者/版本齐备。
 2. 模拟器覆盖：
    - 启动：创建 `FWWindow`（hidden=false, level=950）与 `FWRootView`，所有 `hook` 均命中真实类方法（无丢失）；
    - 卡片长按：`didMoveToWindow`/`layoutSubviews` 补挂 `fw.open` 长按（0.45s、delegate 已设、重复不叠加）；

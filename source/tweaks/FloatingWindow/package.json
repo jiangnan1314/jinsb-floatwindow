@@ -1,10 +1,10 @@
 {
  "id": "com.johnherry.floatwindow",
  "name": "小窗 Pro",
- "version": "2.2.0",
+ "version": "2.3.0",
  "author": "John Herry",
  "section": "多任务",
- "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。2.2 版交互：窗口上下各一条小白条 + 左右下角各一条沿圆角的小白条。顶部白条按住拖动=移动窗口（带缓动与惯性），拖到左右边缘松手=自动缩成圆角小图标贴边（点小图标还原，拖小图标可换边），双击=全屏/还原；底部白条向上推=关闭小窗，向下滑=全屏，再下滑=还原；左右下角白条按住拖动=等比调整窗口大小。横屏游戏/应用自动横屏开窗，窗口默认宽约屏宽 40%、高不超过屏高 56%。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — no MilkyWay needed. Top pill: drag to move (smooth easing + inertia), drag to a side edge and release to shrink into an edge-snapped mini icon (tap to restore, drag to switch sides), double-tap for fullscreen. Bottom pill: swipe up to close, swipe down for fullscreen. Corner pills along the rounded corners: drag to resize proportionally. Landscape-only games open in landscape. Default size ≈ 40% screen width, height ≤ 56% screen height.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Thanh trắng trên: kéo để di chuyển (mượt, có quán tính), kéo tới mép rồi thả để thu thành biểu tượng nhỏ bám mép (chạm để mở lại, kéo để đổi cạnh), nhấn đúp để toàn màn hình. Thanh trắng dưới: vuốt lên để đóng, vuốt xuống để toàn màn hình. Thanh trắng ở hai góc dưới: kéo để đổi kích thước theo tỷ lệ.",
+ "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。2.3 版：窗口上下各留 28pt 专门给小白条，应用画面不会延伸到白条触摸区下面（滑动/推开小白条不会误触应用）；左右下角改为贴合圆角外侧的白色圆弧白条；贴边小图标使用打开应用的真实图标（取不到时回退应用名首字），并且只露出图标的一半、另一半藏在屏幕外；小白条与窗口动画放慢并加入回弹/阻尼弹簧，拖动更柔和、松手更有弹性。顶部白条按住拖动=移动窗口（平滑跟手+惯性），拖到左右边缘松手=缩成半隐藏图标贴边（点图标还原，拖图标换边），双击=全屏/还原；底部白条上推=关闭（带头收起动画），下滑=全屏/再下滑还原；下角弧形白条拖动=等比缩放。横屏游戏自动横屏，窗口默认宽约屏宽 40%、总高不超过屏高 56%。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — no MilkyWay needed. 2.3 adds: 28pt top/bottom gutters reserved for the pills so swiping them never touches app content; corner pills are now arcs hugging the outside of the rounded corners; the edge-snapped mini icon shows the real app icon and only half of it stays on screen (the other half hidden off-screen); slower, springier animations. Top pill: drag to move, drag to a side edge and release to snap into the half-hidden icon, double-tap for fullscreen. Bottom pill: swipe up to close, swipe down for fullscreen. Corner arcs: drag to resize proportionally. Landscape-only games open in landscape.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Bản 2.3: chừa 28pt trên/dưới cho thanh trắng để không vô tình chạm vào ứng dụng; thanh góc dưới là cung tròn bám ngoài góc bo; biểu tượng thu gọn dùng biểu tượng thật của ứng dụng và chỉ hiện một nửa (nửa kia ẩn ngoài màn hình); hiệu ứng chậm hơn, mượt và có đàn hồi hơn. Thanh trên: kéo để di chuyển, kéo ra mép rồi thả để thu thành biểu tượng nửa ẩn, nhấn đúp để toàn màn hình. Thanh dưới: vuốt lên để đóng, vuốt xuống để toàn màn hình. Cung góc dưới: kéo để đổi kích thước theo tỷ lệ.",
  "prefs": [
   {
    "key": "enabled",
@@ -79,7 +79,7 @@
   },
   {
    "kind": "note",
-   "title": "操作：顶部小白条按住拖动=移动窗口（顺滑缓动+惯性），拖到左右边缘松手=缩成小图标贴边（点小图标还原，拖小图标可换边），双击=全屏/还原；底部小白条向上推=关闭，向下滑=全屏（再下滑还原）；左右下角小白条按住拖动=等比缩放。"
+   "title": "操作：顶部小白条按住拖动=移动窗口（顺滑缓动+惯性），拖到左右边缘松手=缩成应用真实图标贴边（只露一半，点图标还原，拖图标换边），双击=全屏/还原；底部小白条向上推=关闭（带头收起动画），向下滑=全屏（再下滑还原），没到位松手会回弹；左右下角圆弧白条按住拖动=等比缩放。窗口上下各留出 28pt 给小白条，滑动时不会误触应用内容。"
   },
   {
    "kind": "note",

@@ -837,7 +837,23 @@ function fwOpenFromGesture(g) {
   fwlog("卡片长按:", ids.bid, ids.sid || "");
   fwOpenApp(ids.bid, ids.sid);
 }
+let fwCardRefs = [];               // 最近挂过长按的卡片（gesture name 不可用时的兜底去重）
+function fwCardRefsHas(view) {
+  for (let i = fwCardRefs.length - 1; i >= 0; i--) {
+    const r = fwCardRefs[i];
+    if (!r) continue;
+    if (r === view || fwSame(r, view)) return true;
+  }
+  return false;
+}
+function fwCardRefsAdd(view) {
+  fwCardRefs = fwCardRefs.filter(r => fwTry(() => !!r.call("superview"), false));
+  for (let i = fwCardRefs.length - 1; i >= 0; i--) if (fwCardRefs[i] === view) { fwCardRefs.splice(i, 1); break; }
+  fwCardRefs.push(view);
+  if (fwCardRefs.length > 16) fwCardRefs.shift();
+}
 function fwCardHasGesture(view) {
+  if (fwCardRefsHas(view)) return true;
   for (const g of fwIter(fwTry(() => view.call("gestureRecognizers"), null))) {
     if (String(fwTry(() => g.call("name"), "") || "") === "fw.open") return true;
   }
@@ -853,7 +869,7 @@ function fwAttachCard(view) {
   fwTry(() => g.call("setAllowableMovement:", 22));
   fwTry(() => g.call("setName:", "fw.open"));
   if (fwDelegate) fwTry(() => g.call("setDelegate:", fwDelegate));
-  fwTry(() => view.call("addGestureRecognizer:", g));
+  if (fwTry(() => { view.call("addGestureRecognizer:", g); return true; }, false)) fwCardRefsAdd(view);
 }
 function fwScanCards() {
   if (!fwEnabled() || !fwPref("cardGesture", true)) return;

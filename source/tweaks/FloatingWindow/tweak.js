@@ -3,13 +3,18 @@
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.4.0";
+const FW_VERSION = "2.4.1";
 const FW_MIN_W = 140;                // 窗口最小宽度
-const FW_PILL_W = 40;                // 小白条可见宽度
-const FW_PILL_H = 5;                 // 小白条厚度
+const FW_PILL_TOP_R = 0.14;          // 顶部小白条可见宽度占窗口宽的比例（参考样式）
+const FW_PILL_BOT_R = 0.22;          // 底部小白条可见宽度比例（比顶部略长）
+const FW_PILL_TOP_MIN = 18;          // 顶部小白条最小/最大宽度
+const FW_PILL_TOP_MAX = 36;
+const FW_PILL_BOT_MIN = 26;          // 底部小白条最小/最大宽度
+const FW_PILL_BOT_MAX = 46;
+const FW_PILL_H = 4;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 64;           // 小白条触摸区宽度
-const FW_BAR_TOUCH_H = 22;           // 小白条触摸区高度
-const FW_BAR_INSET = 3;              // 小白条距窗口边缘
+const FW_BAR_TOUCH_H = 18;           // 小白条触摸区高度
+const FW_BAR_INSET = 2;              // 小白条距窗口边缘
 const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
 const FW_SWIPE_CLOSE = 9;            // 底部小白条上推关闭阈值（小动作即可）
 const FW_SWIPE_FULL = 9;             // 底部小白条下滑全屏阈值
@@ -18,7 +23,7 @@ const FW_GRIP_TOUCH = 44;            // 下角弧形白条触摸区边长
 const FW_GRIP_GAIN = 1.8;            // 下角拖动放大系数（手指移动一点就能明显缩放）
 const FW_GRIP_GAP = 6;               // 下角弧形白条距圆角边缘的间隙
 const FW_GRIP_STROKE = 4;            // 下角弧形白条粗细
-const FW_GRIP_SPAN = 96;             // 下角弧形白条跨度（度）
+const FW_GRIP_SPAN = 130;            // 下角弧形白条跨度（度，参考样式更长地包住圆角）
 const FW_EDGE_SNAP = 12;             // 拖到距左右边缘多少时磁吸
 const FW_MINI_SIZE = 58;             // 贴边小图标尺寸
 const FW_MINI_VISIBLE = 0.5;         // 贴边时只露出图标的多少（一半藏在屏幕外）
@@ -35,7 +40,8 @@ const FW_STYLES = {
   rose: { surface: [42, 20, 32, 0.97], stage: [0, 0, 0, 1], border: [255, 160, 195, 0.20] },
 };
 const FW_STYLE_KEYS = ["midnight", "frost", "graphite", "ocean", "rose"];
-const FW_PILL_COLOR = [255, 255, 255, 0.94];   // 上下小白条统一白色
+const FW_PILL_COLOR = [163, 163, 159, 0.96];   // 上下小白条：iOS 抓手式灰色
+const FW_GRIP_COLOR = [255, 255, 255, 0.97];   // 下角弧形把手：白色
 
 // ---------------- 小工具 ----------------
 function fwlog(...a) { try { log("[小窗]", ...a); } catch (e) {} }
@@ -477,7 +483,7 @@ function fwMakeArcLayer() {
   if (!sh) sh = fwTry(() => k.call("layer"), null);
   if (!sh) return null;
   fwTry(() => sh.call("setFillColor:", fwColor([0, 0, 0, 0]).call("CGColor")));
-  fwTry(() => sh.call("setStrokeColor:", fwColor(FW_PILL_COLOR).call("CGColor")));
+  fwTry(() => sh.call("setStrokeColor:", fwColor(FW_GRIP_COLOR).call("CGColor")));
   fwTry(() => sh.call("setFrame:", [0, 0, FW_GRIP_TOUCH, FW_GRIP_TOUCH]));
   fwTry(() => sh.call("setLineWidth:", FW_GRIP_STROKE));
   fwTry(() => sh.call("setLineCap:", "round"));   // 圆头
@@ -487,6 +493,11 @@ function fwMakeArcLayer() {
   fwTry(() => sh.call("setShadowOffset:", [0, 1]));
   fwTry(() => sh.call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   return sh;
+}
+// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），在触摸区内居中
+function fwPillFrame(W, top) {
+  const w = fwClamp(Math.round(W * (top ? FW_PILL_TOP_R : FW_PILL_BOT_R)), top ? FW_PILL_TOP_MIN : FW_PILL_BOT_MIN, top ? FW_PILL_TOP_MAX : FW_PILL_BOT_MAX);
+  return [(FW_BAR_TOUCH_W - w) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, w, FW_PILL_H];
 }
 function fwBuildChrome(st, frame) {
   const W = frame[2], H = frame[3];
@@ -502,14 +513,14 @@ function fwBuildChrome(st, frame) {
   // 应用画面铺满整窗：上下不再垫色块，顶/底露出的就是应用自己的状态栏 / 底部安全区颜色
   const stage = fwNewView([0, pad, W, Math.max(1, H - pad * 2)]);
   fwTry(() => stage.call("setClipsToBounds:", true));
-  // 上下小白条：透明触摸区 64x22，里面一条 40x5 的白色圆角短条（浮在应用画面上）
+  // 上下小白条：透明触摸区 64x18，里面一条灰色圆角抓手（顶部短、底部略长，浮在应用画面上）
   const topBar = fwNewView([(W - FW_BAR_TOUCH_W) / 2, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]);
   fwTry(() => topBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
-  const topPill = fwNewView([(FW_BAR_TOUCH_W - FW_PILL_W) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, FW_PILL_W, FW_PILL_H]);
+  const topPill = fwNewView(fwPillFrame(W, true));
   fwTry(() => topPill.call("setUserInteractionEnabled:", false));
   const bottomBar = fwNewView([(W - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]);
   fwTry(() => bottomBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
-  const bottomPill = fwNewView([(FW_BAR_TOUCH_W - FW_PILL_W) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, FW_PILL_W, FW_PILL_H]);
+  const bottomPill = fwNewView(fwPillFrame(W, false));
   fwTry(() => bottomPill.call("setUserInteractionEnabled:", false));
   // 左右下角弧形白条：贴着圆角外侧的一小段白色圆弧（CAShapeLayer 描边），按住拖动调整大小
   const gt = FW_GRIP_TOUCH;
@@ -689,20 +700,18 @@ function fwApplyStyle(st) {
   if (bc) fwTry(() => st.surface.call("layer").call("setBorderColor:", bc.call("CGColor")));
   for (const pill of [st.topPill, st.bottomPill]) {
     if (!pill) continue;
-    // 白条浮在应用画面上：白色填充 + 极细深色描边，浅色应用里也能看清轮廓
+    // 灰色抓手浮在应用画面上，配柔和阴影保证深浅背景都看得清
     fwTry(() => pill.call("setBackgroundColor:", fwColor(FW_PILL_COLOR)));
     fwTry(() => pill.call("layer").call("setCornerRadius:", FW_PILL_H / 2));
-    fwTry(() => pill.call("layer").call("setBorderWidth:", 0.6));
-    const ring = fwColor([0, 0, 0, 0.22]);
-    if (ring) fwTry(() => pill.call("layer").call("setBorderColor:", ring.call("CGColor")));
-    fwTry(() => pill.call("layer").call("setShadowOpacity:", 0.42));
-    fwTry(() => pill.call("layer").call("setShadowRadius:", 2.5));
+    fwTry(() => pill.call("layer").call("setBorderWidth:", 0));
+    fwTry(() => pill.call("layer").call("setShadowOpacity:", 0.35));
+    fwTry(() => pill.call("layer").call("setShadowRadius:", 3));
     fwTry(() => pill.call("layer").call("setShadowOffset:", [0, 1]));
     fwTry(() => pill.call("layer").call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   }
   for (const sc of [st.gripLShape, st.gripRShape]) {
     if (!sc) continue;
-    fwTry(() => sc.call("setStrokeColor:", fwColor(FW_PILL_COLOR).call("CGColor")));
+    fwTry(() => sc.call("setStrokeColor:", fwColor(FW_GRIP_COLOR).call("CGColor")));
     fwTry(() => sc.call("setLineWidth:", FW_GRIP_STROKE));
     fwTry(() => sc.call("setShadowOpacity:", 0.32));
   }
@@ -1006,6 +1015,8 @@ function fwLayoutWin(st) {
   const barX = (W - FW_BAR_TOUCH_W) / 2;
   fwTry(() => st.topBar.call("setFrame:", [barX, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]));
   fwTry(() => st.bottomBar.call("setFrame:", [barX, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]));
+  if (st.topPill) fwTry(() => st.topPill.call("setFrame:", fwPillFrame(W, true)));
+  if (st.bottomPill) fwTry(() => st.bottomPill.call("setFrame:", fwPillFrame(W, false)));
   // 左右下角弧形白条：与圆角同心、略靠外侧的一段圆弧（全屏时隐藏）
   const gt = FW_GRIP_TOUCH;
   fwTry(() => st.gripL.call("setFrame:", [0, H - gt, gt, gt]));

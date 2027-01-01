@@ -1,6 +1,15 @@
-# 小窗 Pro（Floating Window for jinsb）2.8.0
+# 小窗 Pro（Floating Window for jinsb）2.9.0
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
+
+## 〇、2.9 小白条修复与四角缩小悬挂
+
+| 反馈 / 需求 | 2.9 的做法 |
+|---|---|
+| 2.8 上下小白条没效果 | 命中测试 `fwRootHit` 新增**白条优先命中**：以可见抓手中心四周 `FW_BAR_HIT_R = 6`（12×12）为准直接返回 `topBar` / `bottomBar`，彻底避开下角 44×44 弧形把手与其它视图抢触摸；白条视图本身也收为 12×12 并显式 `userInteractionEnabled = true`。 |
+| 触摸范围改成以小白条中心四周 6px | `fwBarFrame` / `fwPillFrame` 以可见抓手中心对齐，中心距窗口边缘 10px（抓手距边 8px）；中心 ±6px 命中，±7px 不命中。 |
+| 快速轻甩白条漏触发 | `fwOnBottomPan` 同时判定 `Changed(2)` 与 `Ended(3)`，并支持 `locationInView` 位移兜底，避免只收到 `Ended` 时白条"没效果"。 |
+| 拖到上下左右四个角时按显示大小缩小悬挂、朝该角方向显示 | `fwCornerOf` 判定四角（TL/TR/BL/BR）；松手 `fwHangCorner` 按当前显示大小等比缩小到 `FW_HANG_SCALE = 0.62` 并贴向该角（`FW_HANG_EDGE = 6`），0.28s 缓动到位，内容随窗口等比缩放完整显示；拖离角落 `fwUnhang` 按原显示大小还原。跨角拖动不会误触发关闭，同一角落上下推仍按方向滑出关闭。 |
 
 ## 〇、2.8 手势与窗口模型重构
 
@@ -92,21 +101,23 @@ source/tweaks/FloatingWindow/package.json 包信息 / 12 项偏好
 source/source.json                        源信息
 docs/                                     GitHub Pages（index.html / repo.json / 图标 / 分包 JSON）
 repo.json                                 make_source.py --inline 生成的单文件源
-build/mock_v2.js                          Node vm 模拟运行时测试（151 项断言）
+build/mock_v2.js                          Node vm 模拟运行时测试（166 项断言）
 ```
 
 - 主直链：https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json
-- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.8.0/repo.json
+- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.9.0/repo.json
 - 网页源 / 介绍页：https://jiangnan1314.github.io/jinsb-floatwindow/
 - 仓库：https://github.com/jiangnan1314/jinsb-floatwindow
 
 ## 五、安装与更新
 
 1. jinsb → 源管理 → 添加/使用上述直链或网页源。
-2. 刷新源 → 找到 **小窗 Pro**（2.8.0）→ 安装。
+2. 刷新源 → 找到 **小窗 Pro**（2.9.0）→ 安装。
 3. 重新 Inject（常驻模式）。若之前装过旧版，先更新再 Inject。
 
-## 六、验证结果（本地模拟，151 项断言全过）
+## 六、验证结果（本地模拟，166 项断言全过）
+
+- 2.9 新增/修复：小白条中心四周 6px 优先命中（修复 2.8 白条无响应）、Changed/Ended 双状态判定；窗口拖到四角松手按当前显示大小 0.62 等比缩小悬挂（TL/TR/BL/BR），拖离按原大小还原，同一角落上下推方向性滑出关闭。
 
 - 2.8 新增/重写：自然 scene 比例窗口 157×340（横屏 322×149）；小白条离边 8px、无动画；上白条拖向边缘即刻变贴边一半图标、下白条上推即关闭；小窗内禁触、全屏恢复触摸；角落停靠 + 上下推方向滑出关闭；方向性关闭动画。
 

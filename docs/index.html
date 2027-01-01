@@ -52,7 +52,8 @@
   .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 4px; }
   .meta div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--code-bg) 55%, transparent); }
   .meta dt { color: var(--muted); font-size: 12px; margin: 0; }
-  .meta dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
+  .meta dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .meta .wide { grid-column: span 2; }
   .kbd { background: var(--code-bg); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font-size: 12.5px; }
   footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 26px; }
   @media (max-width: 560px) {
@@ -110,7 +111,7 @@
   <section class="card">
     <h2>包信息</h2>
     <div class="meta">
-      <div><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
+      <div class="wide"><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
       <div><dt>版本 / 体积</dt><dd>1.0.0 · 64 KB</dd></div>
       <div><dt>设置项</dt><dd>18 项（主题 / 玻璃 / 标题栏 / 动画…）</dd></div>
       <div><dt>内置主题</dt><dd>15 套 + 自定义</dd></div>

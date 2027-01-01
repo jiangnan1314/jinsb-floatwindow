@@ -1,9 +1,9 @@
 // ============================================================================
-//  小窗 Pro 2.5 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
+//  小窗 Pro 2.6 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.5.0";
+const FW_VERSION = "2.6.0";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_TOP_R = 0.14;          // 顶部小白条可见宽度占窗口宽的比例（参考样式）
 const FW_PILL_BOT_R = 0.22;          // 底部小白条可见宽度比例（比顶部略长）
@@ -13,8 +13,8 @@ const FW_PILL_BOT_MIN = 26;          // 底部小白条最小/最大宽度
 const FW_PILL_BOT_MAX = 46;
 const FW_PILL_H = 4;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 72;           // 小白条触摸区宽度（更大更好按）
-const FW_BAR_TOUCH_H = 20;           // 小白条触摸区高度
-const FW_BAR_INSET = 2;              // 小白条距窗口边缘
+const FW_BAR_TOUCH_H = 14;           // 小白条触摸区高度（更薄，尽量少盖住应用内容）
+const FW_BAR_INSET = 0;              // 小白条触摸区完全贴住窗口上下边缘
 const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
 const FW_SWIPE_CLOSE = 7;            // 底部小白条上推关闭阈值（更灵敏）
 const FW_SWIPE_FULL = 7;             // 底部小白条下滑全屏阈值（更灵敏）
@@ -79,10 +79,13 @@ function fwColor(c) {
 }
 
 // ---------------- 轻量帧动画 ----------------
-// jinsb 脚本不能把 JS 函数当 block 传给 UIView 动画，这里用 after/定时器逐帧插值。
-const FW_ANIM_STEP = 0.016;          // 每帧推进的秒数（约 60fps）
+// jinsb 脚本不能把 JS 函数当 block 传给 UIView 动画，这里用 CADisplayLink / 定时器逐帧插值。
+// 优先 CADisplayLink（主线程垂直同步、按机型最高刷新率 60/120Hz），引擎不可用时回退 every 定时器。
+const FW_ANIM_STEP = 0.016;          // 回退定时器每帧推进的秒数（约 60fps）
 let fwAnims = [];
 let fwAnimStop = null;
+let fwDLink = null;                  // CADisplayLink（存在时优先使用）
+let fwLastTs = 0;                    // 上一帧时间戳（计算真实帧间隔）
 function fwEase(t, kind) {
   if (kind === 1) return t * t;                        // 缓入
   if (kind === 2) return 1 - Math.pow(1 - t, 3);      // 缓出
@@ -130,11 +133,12 @@ function fwAnimCurrent(st, kind) {
   }
   return fwTry(() => st && st.win ? st.win.call("frame") : null, [0, 0, 0, 0]);
 }
-function fwAnimTick() {
+function fwAnimTick(dt) {
+  const step = Number(dt) > 0 ? Number(dt) : FW_ANIM_STEP;
   const list = fwAnims.slice();
   for (const a of list) {
     if (fwAnims.indexOf(a) < 0) continue;
-    a.elapsed = (a.elapsed || 0) + FW_ANIM_STEP;
+    a.elapsed = (a.elapsed || 0) + step;
     let p = a.dur <= 0 ? 1 : a.elapsed / a.dur;
     if (p > 1) p = 1;
     const q = p >= 1 ? 1 : fwEase(p, a.ease);
@@ -146,14 +150,51 @@ function fwAnimTick() {
       if (a.onDone) fwTry(() => a.onDone());
     }
   }
-  if (!fwAnims.length && fwAnimStop) { const stop = fwAnimStop; fwAnimStop = null; try { stop(); } catch (e) {} }
+  if (!fwAnims.length) {
+    if (fwAnimStop) { const stop = fwAnimStop; fwAnimStop = null; try { stop(); } catch (e) {} }
+    if (fwDLink) { fwTry(() => fwDLink.call("setPaused:", true)); fwLastTs = 0; }
+  }
+}
+// CADisplayLink 帧回调：按真实时间戳推进（机型最高刷新率下动画满帧、不生硬）
+function fwDisplayTick(link) {
+  const ts = fwTry(() => Number(link.call("timestamp")), 0) || 0;
+  let dt = fwLastTs > 0 && ts > fwLastTs ? ts - fwLastTs : FW_ANIM_STEP;
+  fwLastTs = ts;
+  if (dt > 0.05) dt = 0.05;           // 偶尔掉帧时限制单帧推进，避免跳变
+  if (dt < 0.002) dt = FW_ANIM_STEP;
+  fwAnimTick(dt);
+}
+function fwAnimStart() {
+  try {
+    const dlk = fwK("CADisplayLink");
+    if (dlk && fwTarget && !fwDLink && fwCan(dlk, "displayLinkWithTarget:selector:")) {
+      const rl = fwTry(() => fwK("NSRunLoop").call("mainRunLoop"), null);
+      if (rl) {
+        const link = fwTry(() => dlk.call("displayLinkWithTarget:selector:", fwTarget, "fwDisplayTick:"), null);
+        if (link) {
+          let maxFps = 0;
+          try { maxFps = fwTry(() => Number(fwK("UIScreen").call("mainScreen").call("maximumFramesPerSecond")), 0) || 0; } catch (e) {}
+          if (maxFps >= 30) {
+            if (fwCan(link, "setPreferredFrameRateRange:")) fwTry(() => link.call("setPreferredFrameRateRange:", [maxFps, maxFps, maxFps]));
+            else if (fwCan(link, "setPreferredFramesPerSecond:")) fwTry(() => link.call("setPreferredFramesPerSecond:", maxFps));
+          }
+          fwTry(() => link.call("addToRunLoop:forMode:", rl, "NSRunLoopCommonModes"));
+          fwDLink = link;
+          fwLastTs = 0;
+          fwlog("动画驱动: CADisplayLink " + (maxFps ? maxFps + "fps" : "垂直同步"));
+        }
+      }
+    }
+  } catch (e) { fwDLink = null; }
+  if (fwDLink) { fwTry(() => fwDLink.call("setPaused:", false)); return; }
+  if (!fwAnimStop) fwAnimStop = every(FW_ANIM_STEP, () => fwAnimTick(FW_ANIM_STEP));
 }
 function fwAnimTo(st, kind, to, dur, ease, onDone) {
   if (!st || !to) return;
   const from = fwAnimCurrent(st, kind);
   fwAnims = fwAnims.filter(a => !(a.st === st && a.kind === kind));
   fwAnims.push({ st, kind, from: [from[0], from[1], from[2], from[3]], to: [to[0], to[1], to[2], to[3]], elapsed: 0, dur: Number(dur) || 0.2, ease: ease || 2, onDone: onDone || null });
-  if (!fwAnimStop) fwAnimStop = every(FW_ANIM_STEP, () => fwAnimTick());
+  fwAnimStart();
 }
 function fwAnimCancel(st, kind) {
   fwAnims = fwAnims.filter(a => a.st !== st || (kind && a.kind !== kind));
@@ -401,8 +442,8 @@ function fwRootHit(point, ev) {
         const hit = fwTry(() => w.call("hitTest:withEvent:", [x - f[0], y - f[1]], ev), null);
         if (hit) return hit;
       }
-      // 下角弧形白条贴在圆角外侧：窗口矩形之外的弧段也要能抓住
-      const gv = st.gripL && st.gripR && !st.maxed && !st.hidden && !fwTry(() => st.gripL.call("isHidden"), true);
+      // 下角弧形白条贴在圆角外侧：窗口矩形之外的弧段也要能抓住（弧线图层可见时才需要）
+      const gv = st.gripL && st.gripR && !st.maxed && !st.hidden && !(st.gripLShape ? fwTry(() => st.gripLShape.call("isHidden"), true) : fwTry(() => st.gripL.call("isHidden"), true));
       if (gv) {
         const out = FW_GRIP_GAP + FW_GRIP_STROKE + 2;
         const gt = FW_GRIP_TOUCH, yb = f[1] + f[3];
@@ -424,6 +465,7 @@ function fwBuildClasses() {
     "fwBottomPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnBottomPan(g)); }],
     "fwTopDoubleTap:": ["v@:@", (self, orig, g) => { fwTry(() => { const st = fwWinByView(fwTry(() => g.call("view"), null), "topBar"); if (st) fwToggleMax(st); }); }],
     "fwGripPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnGripPan(g)); }],
+    "fwDisplayTick:": ["v@:@", (self, orig, link) => { fwTry(() => fwDisplayTick(link)); }],
     "fwMiniTap:": ["v@:@", (self, orig, g) => { fwTry(() => { const st = fwWinByView(fwTry(() => g.call("view"), null), "miniView"); if (st) fwMiniRestore(st); }); }],
     "fwMiniPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnMiniPan(g)); }],
   }), null);
@@ -502,10 +544,10 @@ function fwMakeArcLayer() {
   fwTry(() => sh.call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   return sh;
 }
-// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），在触摸区内居中
+// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），紧贴窗口上下边缘（只露 4pt）
 function fwPillFrame(W, top) {
   const w = fwClamp(Math.round(W * (top ? FW_PILL_TOP_R : FW_PILL_BOT_R)), top ? FW_PILL_TOP_MIN : FW_PILL_BOT_MIN, top ? FW_PILL_TOP_MAX : FW_PILL_BOT_MAX);
-  return [(FW_BAR_TOUCH_W - w) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, w, FW_PILL_H];
+  return [(FW_BAR_TOUCH_W - w) / 2, top ? 0 : FW_BAR_TOUCH_H - FW_PILL_H, w, FW_PILL_H];
 }
 function fwBuildChrome(st, frame) {
   const W = frame[2], H = frame[3];
@@ -521,7 +563,7 @@ function fwBuildChrome(st, frame) {
   // 应用画面铺满整窗：上下不再垫色块，顶/底露出的就是应用自己的状态栏 / 底部安全区颜色
   const stage = fwNewView([0, pad, W, Math.max(1, H - pad * 2)]);
   fwTry(() => stage.call("setClipsToBounds:", true));
-  // 上下小白条：透明触摸区 64x18，里面一条灰色圆角抓手（顶部短、底部略长，浮在应用画面上）
+  // 上下小白条：透明触摸区 72x14 紧贴窗口上下边缘，里面一条灰色圆角抓手只露 4pt，尽量少盖住应用内容
   const topBar = fwNewView([(W - FW_BAR_TOUCH_W) / 2, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]);
   fwTry(() => topBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
   const topPill = fwNewView(fwPillFrame(W, true));
@@ -1031,6 +1073,8 @@ function fwLayoutWin(st) {
     st.gripsShown = false; st._gripFading = false;
     fwTry(() => st.gripL.call("setHidden:", true));
     fwTry(() => st.gripR.call("setHidden:", true));
+    if (st.gripLShape) fwTry(() => st.gripLShape.call("setHidden:", true));
+    if (st.gripRShape) fwTry(() => st.gripRShape.call("setHidden:", true));
   }
   if (geoOk) {
     const R = r + FW_GRIP_GAP, half = FW_GRIP_SPAN / 2;
@@ -1041,7 +1085,8 @@ function fwLayoutWin(st) {
   }
   if (st.content) {
     const m = st.metrics || { refW: 1, refH: 1, dispW: 1, dispH: 1, angle: 0 };
-    const sc = Math.min(W / Math.max(1, m.dispW), stageH / Math.max(1, m.dispH));
+    // 软件画面等比放大铺满整窗（aspect fill），超出部分被圆角裁剪——打开即是软件本身覆盖小窗，不留色块
+    const sc = Math.max(W / Math.max(1, m.dispW), stageH / Math.max(1, m.dispH));
     const a = m.angle || 0, cos = Math.cos(a), sin = Math.sin(a);
     fwTry(() => st.content.call("setBounds:", [0, 0, m.refW, m.refH]));
     fwTry(() => st.content.call("setCenter:", [W / 2, stageH / 2]));
@@ -1083,16 +1128,19 @@ function fwToggleMax(st) {
   fwlog(st.maxed ? "全屏展开:" : "全屏还原:", st.bid, Math.round(target[2]) + "x" + Math.round(target[3]));
 }
 // 下角弧形白条显隐：触摸窗口时显示，3 秒不触摸自动淡出隐藏
+// 只隐藏弧线图层（gripLShape/gripRShape），触摸视图保持响应——弧条隐藏后再触碰下角立即可显示并继续调整大小
 function fwShowGrips(st) {
   if (!st || !st.win || st.mini || st.maxed || st._closing) return;
   st.gripHideLeft = FW_GRIP_AUTOHIDE;
   st.gripsShown = true;
   st._gripFading = false;
   if (!st.gripL || !st.gripR) return;
-  const wasHidden = fwTry(() => st.gripL.call("isHidden"), true);
+  const wasHidden = st.gripLShape ? fwTry(() => st.gripLShape.call("isHidden"), true) : fwTry(() => st.gripL.call("isHidden"), true);
   if (wasHidden) { fwTry(() => st.gripL.call("setAlpha:", 0)); fwTry(() => st.gripR.call("setAlpha:", 0)); }
   fwTry(() => st.gripL.call("setHidden:", false));
   fwTry(() => st.gripR.call("setHidden:", false));
+  if (st.gripLShape) fwTry(() => st.gripLShape.call("setHidden:", false));
+  if (st.gripRShape) fwTry(() => st.gripRShape.call("setHidden:", false));
   fwAnimTo(st, "grip", [1, 0, 0, 0], 0.30, 2);
 }
 // 每秒检查：倒计时到 0 且没有手势进行中 → 淡出隐藏
@@ -1108,8 +1156,9 @@ function fwGripAutoTick() {
     fwAnimTo(st, "grip", [0, 0, 0, 0], 0.45, 2, () => {
       st._gripFading = false;
       if (!st.gripsShown) {
-        fwTry(() => st.gripL && st.gripL.call("setHidden:", true));
-        fwTry(() => st.gripR && st.gripR.call("setHidden:", true));
+        // 只藏弧线图层，触摸视图留着：下角重新触碰就能再次显示并调整大小
+        fwTry(() => st.gripLShape && st.gripLShape.call("setHidden:", true));
+        fwTry(() => st.gripRShape && st.gripRShape.call("setHidden:", true));
       }
     });
   }

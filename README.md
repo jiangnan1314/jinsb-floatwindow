@@ -1,4 +1,15 @@
-# 小窗 Pro（Floating Window for jinsb）2.5.0
+# 小窗 Pro（Floating Window for jinsb）2.6.0
+
+独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
+
+## 〇、2.6 改了什么（针对真机 2.5 的反馈）
+
+| 反馈 | 2.6 的做法 |
+|---|---|
+| 小窗打开后有颜色填充而不是软件完全打开 | 内容缩放从「等比缩小留边」（aspect fit）改为「**等比放大铺满整窗**」（aspect fill，`Math.max`）：应用画面始终完全覆盖窗口，超出部分被圆角 `clipsToBounds` 裁剪，**不再有任何背景色块填充**。 |
+| 弧形把手 3 秒隐藏后，重新触碰无法继续调整大小 | 自动隐藏现在**只隐藏弧线图层**（`gripLShape/gripRShape`），44pt 触摸视图保持响应：弧条隐藏后直接触碰下角 → `fwOnGripPan` 立即触发 `fwShowGrips`（0.30s 淡入）且**同一手势即可继续缩放**。 |
+| 动画生硬卡顿，要按机型最高帧率运行 | 动画驱动从 `every(0.016)` 定时器改为 **CADisplayLink 主线程垂直同步**：`displayLinkWithTarget:` 挂 FWTarget 的 `fwDisplayTick:`，加入 mainRunLoop（NSRunLoopCommonModes），`setPreferredFrameRateRange:` 设为 `UIScreen maximumFramesPerSecond`（ProMotion 120Hz 跑满 120），按**真实帧间隔**（timestamp 差值，上限 50ms）推进动画；空闲自动 `setPaused` 省电；引擎不可用自动回退 `every` 定时器。 |
+| 小白条显示/触摸位置再贴边，少挡应用内容 | 触摸区 72×20 → **72×14**，inset 2 → **0**（完全贴住窗口上下边缘）；可见抓手不再居中而是**贴边只露 4pt**（顶 y=0 / 底对齐窗口底缘）。 |
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
 
@@ -25,11 +36,12 @@ FWWindow (UIWindow, level 950, 点击穿透)
       └─ gripR 右下角弧形白条（44×44 触摸区 + CAShapeLayer 圆弧）
 ```
 
-- `FWTarget`：`fwOpenFromCard:` / `fwTopPan:` / `fwBottomPan:` / `fwTopDoubleTap:` / `fwGripPan:` / `fwMiniTap:` / `fwMiniPan:`。
+- `FWTarget`：`fwOpenFromCard:` / `fwTopPan:` / `fwBottomPan:` / `fwTopDoubleTap:` / `fwGripPan:` / `fwMiniTap:` / `fwMiniPan:` / `fwDisplayTick:`（CADisplayLink 帧回调）。
 - 内容：优先 `existingSceneHandleForScene:` + `newSceneViewController`（键盘可用），回退 `_UISceneLayerHostContainerView`；`fwSceneMetrics` 读取场景方向并计算显示宽高与旋转角；横屏专用应用会先请求横屏再以横屏比例开窗，运行中转方向由每秒保活定时器 `fwFollowOrientation` 跟随。
 - 外观：5 套自有配色（`midnight / frost / graphite / ocean / rose`）+ 白色小白条与弧条；圆角默认 20、投影可调（阴影路径按尺寸/圆角缓存）。
 - 尺寸：`fwWindowSize` 竖屏宽 = 屏宽 × `widthRatio`（默认 0.40），横屏宽 = 屏宽 × 82%，高 = 宽 × 应用显示比例（上下限屏高 56%），最小宽 140。
-- 下角短弧把手：与窗口圆角同心、半径 `r + 6`、跨度 70°（短弧贴住圆角）、粗 4pt、白色；**不触摸 3 秒自动淡出隐藏，触摸窗口（拖白条/拖把手/全屏还原/贴边还原）时淡入显示**。
+- 下角短弧把手：与窗口圆角同心、半径 `r + 6`、跨度 70°（短弧贴住圆角）、粗 4pt、白色；**不触摸 3 秒自动淡出隐藏（只藏弧线图层、触摸视图保持响应），重新触碰下角立即淡入显示并可继续缩放**。
+- 动画引擎：`fwAnimStart` 优先创建 **CADisplayLink**（目标 FWTarget、`fwDisplayTick:`，mainRunLoop + NSRunLoopCommonModes），`setPreferredFrameRateRange: [max,max,max]`（`UIScreen maximumFramesPerSecond`，如 ProMotion 120）；`fwAnimTick(dt)` 按真实帧间隔推进；空闲自动暂停；不可用时回退 `every(0.016)`。
 
 ## 三、手势说明
 
@@ -46,21 +58,23 @@ source/tweaks/FloatingWindow/package.json 包信息 / 12 项偏好
 source/source.json                        源信息
 docs/                                     GitHub Pages（index.html / repo.json / 图标 / 分包 JSON）
 repo.json                                 make_source.py --inline 生成的单文件源
-build/mock_v2.js                          Node vm 模拟运行时测试（143 项断言）
+build/mock_v2.js                          Node vm 模拟运行时测试（158 项断言）
 ```
 
 - 主直链：https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json
-- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.5.0/repo.json
+- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.6.0/repo.json
 - 网页源 / 介绍页：https://jiangnan1314.github.io/jinsb-floatwindow/
 - 仓库：https://github.com/jiangnan1314/jinsb-floatwindow
 
 ## 五、安装与更新
 
 1. jinsb → 源管理 → 添加/使用上述直链或网页源。
-2. 刷新源 → 找到 **小窗 Pro**（2.5.0）→ 安装。
+2. 刷新源 → 找到 **小窗 Pro**（2.6.0）→ 安装。
 3. 重新 Inject（常驻模式）。若之前装过旧版，先更新再 Inject。
 
-## 六、验证结果（本地模拟，143 项断言全过）
+## 六、验证结果（本地模拟，158 项断言全过）
+
+- 2.6 新增：内容 aspect fill 铺满整窗（157 宽全占、超出高度裁剪，缩放后仍铺满）；小白条触摸区 72×14 贴边 0pt、抓手贴边只露 4pt；弧形把手自动隐藏后**触摸区保持响应**、触碰下角拖动立即恢复缩放并重新显示弧条；**CADisplayLink 帧率驱动**（创建于 FWTarget、回调 fwDisplayTick:、preferredFrameRateRange=[120,120,120]、加入 mainRunLoop、空闲暂停、全屏动画由其驱动完成）。
 
 - 开窗：固定比例默认 157×267、居中 y=102；结构 `card>[surface, gripL, gripR]`、`surface>[stage, topBar, bottomBar]`；**stage 铺满整窗且无背景色**（没有垫色块）；内容 393×852 等比缩放居中；顶部/底部白条 72×20 触摸区贴边 2pt、灰色抓手条（顶部约 14% / 底部约 22% 窗口宽、厚 4pt、无描边带阴影）；下角弧条 44pt 触摸区、半径 26、圆心随圆角、白色描边无填充；圆角/描边/投影/断言/场景管理器登记/未调用任何 MW 类。
 - 命中：上下白条、两个下角弧条（含圆角外侧弧段）可命中；内容区命中应用；窗口外返回 nil。
@@ -74,7 +88,8 @@ build/mock_v2.js                          Node vm 模拟运行时测试（143 �
 ## 七、真机需要留意的点
 
 1. 应用画面铺满后，上下白条的触摸区会盖在应用自己的顶部状态栏 / 底部区域上（这是「背景颜色一致」的代价）。若某个应用底部中间有常用按钮被挡，可调小 `FW_BAR_TOUCH_W` / `FW_BAR_TOUCH_H`。
-2. 白条滑动现在只位移 4px，视觉反馈主要靠拉长和整窗淡出；若觉得反馈不够可调 `FW_BAR_TRAVEL`（3–5 之间），阈值 `FW_SWIPE_CLOSE` / `FW_SWIPE_FULL`（默认 9）与速度 `FW_SWIPE_VEL`（默认 180）。
-3. 下角弧条在真机上的绘制与命中：`FW_GRIP_GAIN`（默认 1.8）调小更细腻、调大更灵敏；`FW_GRIP_GAP`（6）、`FW_GRIP_SPAN`（70°）、自动隐藏秒数 `FW_GRIP_AUTOHIDE`（3）、窗口比例 `FW_WIN_ASPECT`（1.7）/`FW_WIN_ASPECT_LAND`（1.9）、`FW_GRIP_STROKE`（4）可微调位置/弧长/粗细。
-4. 灵敏度若在真机上手势识别器自身还有约 10pt 起判，可在 `fwOnBottomPan` 里改用 `translationInView` 的绝对值配合更小阈值，或降低 `FW_SWIPE_CLOSE`。
-5. 贴边图标目前是 58pt 方形、半隐藏；若系统版本取不到真实图标会回退为应用名首字圆角方块。
+2. 白条滑动现在只位移 4px，视觉反馈主要靠拉长和整窗淡出；若觉得反馈不够可调 `FW_BAR_TRAVEL`（3–5 之间），阈值 `FW_SWIPE_CLOSE` / `FW_SWIPE_FULL`（默认 7）与速度 `FW_SWIPE_VEL`（默认 140）。
+3. 动画帧率：默认跟随 `UIScreen maximumFramesPerSecond`；若个别机型上不想跑 120Hz，可在 `fwAnimStart` 里把 `setPreferredFrameRateRange:` 的上限改小。
+4. 下角弧条在真机上的绘制与命中：`FW_GRIP_GAIN`（默认 1.8）调小更细腻、调大更灵敏；`FW_GRIP_GAP`（6）、`FW_GRIP_SPAN`（70°）、自动隐藏秒数 `FW_GRIP_AUTOHIDE`（3）、窗口比例 `FW_WIN_ASPECT`（1.7）/`FW_WIN_ASPECT_LAND`（1.9）、`FW_GRIP_STROKE`（4）可微调位置/弧长/粗细。
+5. 灵敏度若在真机上手势识别器自身还有约 10pt 起判，可在 `fwOnBottomPan` 里改用 `translationInView` 的绝对值配合更小阈值，或降低 `FW_SWIPE_CLOSE`。
+6. 贴边图标目前是 58pt 方形、半隐藏；若系统版本取不到真实图标会回退为应用名首字圆角方块。

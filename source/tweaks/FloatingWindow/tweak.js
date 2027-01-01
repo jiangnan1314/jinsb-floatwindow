@@ -3,7 +3,7 @@
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.6.1";
+const FW_VERSION = "2.7.0";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_TOP_R = 0.14;          // 顶部小白条可见宽度占窗口宽的比例（参考样式）
 const FW_PILL_BOT_R = 0.22;          // 底部小白条可见宽度比例（比顶部略长）
@@ -14,7 +14,7 @@ const FW_PILL_BOT_MAX = 46;
 const FW_PILL_H = 4;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 72;           // 小白条触摸区宽度（更大更好按）
 const FW_BAR_TOUCH_H = 20;           // 小白条触摸区高度（恢复灵敏触摸）
-const FW_BAR_INSET = 3;              // 小白条距窗口边缘 3px（太贴边会不灵敏）
+const FW_BAR_INSET = 7;              // 小白条距窗口边缘 7px（太贴边会不灵敏）
 const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
 const FW_SWIPE_CLOSE = 7;            // 底部小白条上推关闭阈值（更灵敏）
 const FW_SWIPE_FULL = 7;             // 底部小白条下滑全屏阈值（更灵敏）
@@ -29,8 +29,8 @@ const FW_EDGE_SNAP = 12;             // 拖到距左右边缘多少时磁吸
 const FW_MINI_SIZE = 58;             // 贴边小图标尺寸
 const FW_MINI_VISIBLE = 0.5;         // 贴边时只露出图标的多少（一半藏在屏幕外）
 const FW_STAGE_PAD = 0;              // 应用画面铺满整窗，上下不再垫色块，白条直接浮在应用画面上
-const FW_WIN_ASPECT = 1.7;           // 竖屏窗口高/宽固定比例（不随屏幕比例，避免太长）
-const FW_WIN_ASPECT_LAND = 1.9;      // 横屏窗口宽/高固定比例
+const FW_WIN_ASPECT = 2.1;           // 竖屏窗口高/宽固定比例：接近手机屏比例，软件等比缩放后铺满且界面完整（缩小 dpi 显示）
+const FW_WIN_ASPECT_LAND = 2.0;      // 横屏窗口宽/高固定比例
 const FW_SHORTCUT_TYPE = "com.johnherry.floatwindow.open";
 const FW_MW_SHORTCUT_TYPE = "com.milkyway.reborn.openwindow";
 
@@ -120,6 +120,10 @@ function fwAnimApply(st, kind, f) {
     if (st.surface) fwTry(() => st.surface.call("setAlpha:", fwClamp(f[0], 0, 1)));
   } else if (kind === "pill") {
     if (st.bottomPill) fwTry(() => st.bottomPill.call("setTransform:", [f[0], 0, 0, 1, 0, 0]));
+  } else if (kind === "shrink") {
+    // 关闭动画：整窗由外向里缩小（中心不动），配合 fade 淡出
+    const s = Math.max(0.001, fwClamp(f[0], 0, 1));
+    if (st.win) fwTry(() => st.win.call("setTransform:", [s, 0, 0, s, 0, 0]));
   }
 }
 function fwAnimCurrent(st, kind) {
@@ -129,6 +133,10 @@ function fwAnimCurrent(st, kind) {
   if (kind === "fade" && st && st.surface) return [Number(fwTry(() => st.surface.call("alpha"), 1)) || 0, 0, 0, 0];
   if (kind === "pill" && st && st.bottomPill) {
     const t = fwTry(() => st.bottomPill.call("transform"), null);
+    return [t && t.length ? (Number(t[0]) || 1) : 1, 0, 0, 0];
+  }
+  if (kind === "shrink" && st && st.win) {
+    const t = fwTry(() => st.win.call("transform"), null);
     return [t && t.length ? (Number(t[0]) || 1) : 1, 0, 0, 0];
   }
   return fwTry(() => st && st.win ? st.win.call("frame") : null, [0, 0, 0, 0]);
@@ -1202,14 +1210,15 @@ function fwOnTopPan(g) {
     let vx = 0, vy = 0;
     try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) { vx = Number(v[0]) || 0; vy = Number(v[1]) || 0; } } catch (e) {}
     if (state === 4) { fwAnimTo(st, "win", d.last, 0.24, 2); return; }
-    if (d.edge === "L" || d.edge === "R") { fwMini(st, d.edge); return; }
+    // 只有「快速甩向屏幕边缘」才缩成贴边小图标；慢速拖到边缘松手只是停靠，不 mini
+    const flickL = vx < -320, flickR = vx > 320;
+    if (d.edge === "L" && flickL) { fwMini(st, "L"); return; }
+    if (d.edge === "R" && flickR) { fwMini(st, "R"); return; }
     const maxX = Math.max(0, sc[0] - d.f[2]), maxY = Math.max(0, sc[1] - d.f[3]);
     const tx = fwClamp(d.last[0] + vx * 0.12, 0, maxX);
     const ty = fwClamp(d.last[1] + vy * 0.12, 0, maxY);
-    let side = "";
-    if (tx <= 0.5 && (d.last[0] <= 0.5 || vx < -320)) side = "L";
-    else if (tx >= maxX - 0.5 && (d.last[0] >= maxX - 0.5 || vx > 320)) side = "R";
-    if (side) { fwMini(st, side); return; }
+    if (tx <= 0.5 && flickL) { fwMini(st, "L"); return; }
+    else if (tx >= maxX - 0.5 && flickR) { fwMini(st, "R"); return; }
     const fast = Math.abs(vx) > 320 || Math.abs(vy) > 320;
     fwAnimTo(st, "win", [Math.round(tx), Math.round(ty), d.f[2], d.f[3]], fast ? 0.62 : 0.52, fast ? 3 : 4);
   }
@@ -1450,9 +1459,10 @@ function fwCloseWinAnimated(st) {
   const f = fwTry(() => st.win.call("frame"), [0, 0, 0, 0]) || [0, 0, 0, 0];
   const H = Number(f[3]) || 0;
   const b = fwTry(() => st.bottomBar.call("frame"), [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]) || [0, 0, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
-  // 关闭时白条只向上挪 4px（和滑动时同样的幅度），整窗再放慢淡出
-  fwAnimTo(st, "bar", [b[0], H - FW_BAR_INSET - FW_BAR_TOUCH_H - FW_BAR_TRAVEL, b[2], b[3]], 0.38, 2);
-  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.62, 2, () => fwCloseWin(st));
+  // 关闭动画：整窗由外向里缩小到消失（中心不动），同时放慢淡出
+  fwAnimTo(st, "bar", [b[0], b[1] - FW_BAR_TRAVEL, b[2], b[3]], 0.38, 2);
+  fwAnimTo(st, "shrink", [0, 0, 0, 0], 0.46, 4);
+  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.5, 2, () => fwCloseWin(st));
 }
 function fwCloseWin(st) {
   if (!st) return;

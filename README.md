@@ -1,4 +1,4 @@
-# 小窗 Pro（Floating Window for jinsb）2.1.0
+# 小窗 Pro（Floating Window for jinsb）2.2.0
 
 > 已部署：<https://github.com/jiangnan1314/jinsb-floatwindow> · Pages <https://jiangnan1314.github.io/jinsb-floatwindow/> · 单文件源 `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
 
@@ -6,40 +6,44 @@
 
 ---
 
-## 一、2.1 改了什么（针对真机 2.0 的反馈）
+## 一、2.2 改了什么（针对真机 2.1 的反馈）
 
-| 反馈 | 2.1 的做法 |
+| 反馈 | 2.2 的做法 |
 |---|---|
-| 窗口还是带应用名的标题栏（图二）| **去掉标题栏、应用名、⤢/✕ 按钮和右下角圆钮**；改为 iOS 悬浮窗风格的上下两条白色小短条（40×5pt，触摸区 64×24pt，带轻微投影）|
-| 需要小白条控制大小与关闭 | **顶部小白条**：上下拖 = 等比缩放（底边固定，上拉变大/下拉变小）；左右拖 = 移动窗口；双击 = 放大/还原。**底部小白条**：向上推超过 26pt（或上滑速度够快）= 关闭小窗，没推够松手会回弹；上推过程中整窗变淡提示 |
-| 游戏（如 Fortnite）打开不会横屏 | 新增横屏识别：读 `clientSettings.supportedInterfaceOrientations`（回退应用 Info.plist），若应用**只支持横屏**，自动把托管场景的 `interfaceOrientation` 拨到横屏（4=横屏左），等应用 `clientSettings.interfaceOrientation` 真的变成 3/4 后再开窗，窗口直接用横屏比例（默认约 82% 屏宽）；开窗后每秒保活时也会跟随应用自身方向变化，自动把窗口在 157×340（竖）与 322×149（横）之间切换，内容同步旋转 90° 等比缩放；`FBScene updateSettings` 钩子对托管场景持续补横屏方向 |
-| 小窗长度太长 | 窗口高度不再额外加 36pt 标题栏；默认宽度从屏宽 45% 降到 **40%**（393 宽机型默认 **157×340**，约屏高 40%），高度硬上限从 62% 降到 **56%**；宽度滑块范围 0.30–0.66（默认 0.40）|
+| 在左右下角加沿圆角边框的小白条，用来调大小 | 新增 **左下角 / 右下角小白条**：贴圆角弧线的一段白色圆角短条（默认长 18pt、厚 4pt，位置/长度**跟随圆角半径**变化，全屏时隐藏），各自带 46×46 透明触摸区。拖右下角 = 锚定左上角等比放大/缩小；拖左下角 = 锚定右上角。按拖动方向在对角线上的投影换算，保持宽高比不变形；最小宽 140pt、不超出屏幕 |
+| 下白条再加一个动作：按住往下滑 = 全屏 | 底部小白条现在双向：**向上推 = 关闭小窗**（阈值 26pt 或上滑速度 ≤ -320）；**向下滑 = 全屏**（阈值 22pt 或下滑速度 ≥ 320，全屏时再下滑 = 还原）。下滑时白条跟手下移最多 22pt |
+| 上白条改为移动小窗位置 | 顶部小白条去掉原来的"上下拖缩放"，**只负责移动窗口**（全方向跟手、不出屏） |
+| 按住上白条拖动靠边时自动变小图标贴边 | 拖到距左右边缘 18pt 内会**磁吸贴边**；松手（或甩到边缘）时窗口 0.28s 动画收成 **58×58 圆角小图标**贴在同侧边缘（显示应用名首字、当前外观配色、圆角/描边/投影同步）。**点小图标还原**成原尺寸原位置；**按住小图标拖动可换边**，松手自动吸附到最近边缘；小图标贴边时应用仍在后台保活 |
+| 拖动窗口要动画，别太生硬 | 新增**逐帧缓动动画器**（`fwAnimTo`：无依赖、不用 block，20ms/帧逐帧插值，`easeOutCubic`/`easeOutQuart`）。拖动时每帧朝目标位置平滑追踪（0.10s 缓出），松手按手势速度做**惯性滑动**（快甩 0.34s 强缓出、慢放 0.22s）；全屏/还原 0.30s 缓出；贴边缩图标 0.28s、恢复 0.30s、图标换边 0.22s。另保留：底部上推关闭时白条跟手+整窗变淡，角白条缩放即时跟手 |
+
+> 说明：jinsb 脚本运行时**不能把 JS 函数当 block 传给 `UIView animateWithDuration:`**（`Script.m` 的 `from_js` 对 `@?` 直接拒绝），所以动画全部由脚本自己的 `every(0.02)` 帧循环实现。
 
 ---
 
-## 二、2.1 架构（全部自有）
+## 二、2.2 架构（全部自有）
 
 ```
 jinsb 常驻运行时 (SpringBoard)
 └─ tweak.js
    ├─ 自建类 (newClass)
    │   ├─ FWWindow      : UIWindow    → hitTest:withEvent: 只转发给根视图，空白处返回 nil（点击穿透）
-   │   ├─ FWRootView    : UIView      → hitTest:withEvent: 遍历所有小窗，未命中返回 nil
-   │   ├─ FWTarget      : NSObject    → 手势回调（开窗 / 顶部拖动 / 底部上推 / 顶部双击）
+   │   ├─ FWRootView    : UIView      → hitTest:withEvent: 遍历所有小窗 / 贴边小图标，未命中返回 nil
+   │   ├─ FWTarget      : NSObject    → 手势回调（开窗 / 顶条拖动 / 底条滑动 / 顶条双击 / 角条缩放 / 图标点击与拖动）
    │   └─ FWPressDelegate : NSObject  → 允许手势并发识别
+   ├─ 帧动画器（fwAnimTo / fwAnimTick / fwEase，逐帧 setFrame + fwLayoutWin）
    ├─ 自绘窗口（每个小窗一棵视图树）
    │   card(带投影) > surface(底色/圆角/描边/裁剪)
-   │        ├─ stage   内容区，铺满整个窗口（0,0,W,H）
-   │        ├─ topBar  顶部小白条（64×24 透明触摸区 + 40×5 白色圆角条，居中贴顶 4pt）
-   │        └─ bottomBar 底部小白条（同上，居中贴底 4pt）
-   ├─ 外观：5 套自有配色 FW_STYLES（midnight/frost/graphite/ocean/rose）+ 白色小白条
-   ├─ 手势（挂在自绘视图上，不依赖任何 MW 类）
-   │   topBar: fwTopPan:（上下缩放 / 左右移动）、fwTopDoubleTap:（放大还原）
-   │   bottomBar: fwBottomPan:（上推关闭，阈值 26pt 或速度 ≤ -320）
+   │        ├─ stage     内容区，铺满整个窗口（0,0,W,H）
+   │        ├─ topBar    顶部小白条（64×24 透明触摸区 + 40×5 白色圆角条，居中贴顶 4pt）→ 拖动移动 / 双击全屏还原
+   │        ├─ bottomBar 底部小白条（同上，居中贴底 4pt）→ 上推关闭 / 下滑全屏
+   │        ├─ gripL     左下角白条（46×46 触摸区 + 沿圆角旋转 +45° 的白色短条）→ 拖动等比缩放（锚定右上）
+   │        └─ gripR     右下角白条（46×46 触摸区 + 沿圆角旋转 -45° 的白色短条）→ 拖动等比缩放（锚定左上）
+   │   贴边小图标 miniView（58×58，独立挂在根视图，仅贴边时加入）：圆角方块 + 应用名首字 label + 点击/拖动手势
+   ├─ 外观：5 套自有配色 FW_STYLES（midnight/frost/graphite/ocean/rose）+ 白色小白条；圆角/投影可调
    ├─ 尺寸
    │   竖屏：宽 = 屏宽 × widthRatio（默认 0.40），高 = 宽 × 屏比例，上限屏高 56%
-   │   横屏：宽 = 屏宽 × 82%，高按横屏比例，最小高度 90pt
-   │   缩放/移动/窗口切换都夹在屏幕与安全区之内
+   │   横屏：宽 = 屏宽 × 82%，高按横屏比例，最小高度 90pt；最小宽 140pt
+   │   缩放/移动/动画都夹在屏幕与安全区之内
    ├─ 内容托管（两条路线，自动降级）
    │   ① 场景视图路线（默认）：handle newSceneViewController → 设参考尺寸 → _sceneView/view 激活 →
    │      按场景方向（mode 100 用 clientSettings 方向角：3→-90°、4→+90°、2→180°）缩放/旋转居中 →
@@ -48,7 +52,7 @@ jinsb 常驻运行时 (SpringBoard)
    ├─ 横屏处理
    │   fwOrientationMask / fwDesiredOrientation → fwEnsureLandscape（请求横屏 + 轮询等待，最多 2.4s）
    │   fwPatchManagedSettings（托管场景 updateSettings 强制前台 + 只支持横屏的应用补 interfaceOrientation）
-   │   fwFollowOrientation（每秒保活时检查方向变化，自动换横竖比例并重排）
+   │   fwFollowOrientation（每秒保活时检查方向变化，自动换横竖比例并重排；贴边时同步恢复尺寸）
    └─ 入口
        多任务卡片长按 0.45s（SBFluidSwitcherItemContainer / SBAppSwitcherPageView 的 didMoveToWindow + layoutSubviews 补挂；
          若内置 MilkyWay 还在，则接管其 mw_longPressAction:，不再落到原生实现）
@@ -58,12 +62,13 @@ jinsb 常驻运行时 (SpringBoard)
 
 后台保活：`RBSAssertion`（reason 7 / flags 43，`targetWithPid:`）+ 每秒 `updateSettings:withTransitionContext:` 拉回 `foreground=YES`；并挂 `UIMutableApplicationSceneSettings setDeactivationReasons:`、`FBScene updateSettings:*`、`_UISceneHostingActivationStateHostComponent setForeground:`、`FBSceneLayerManager _setLayers:`、`SBApplication _didExitWithContext:`、键盘焦点两个钩子（宿主窗口不抢键盘焦点）。
 
-### 与原版 MilkyWay 的能力对照
+### 与 MilkyWay 的能力对照
 
-| MilkyWay（C/ObjC） | 2.1（JS，独立） | 说明 |
+| MilkyWay（C/ObjC） | 2.2（JS，独立） | 说明 |
 |---|---|---|
 | `MWPassthroughWindow`（windowLevel 950，点穿透） | `FWWindow` + `FWRootView` 自建类 | 不再引用 MW 类名 |
-| `MWWindowView`（标题栏/按钮/缩放/拖动） | `fwBuildChrome` 自绘 card/surface/stage/topBar/bottomBar + `FWTarget` 手势 | 标题栏换成上下小白条，样式与交互完全自有 |
+| `MWWindowView`（标题栏/按钮/缩放/拖动） | `fwBuildChrome` 自绘 card/surface/stage/topBar/bottomBar/gripL/gripR + `FWTarget` 手势 | 标题栏换成上下小白条；角白条为自有交互 |
+| `MWWindowView` 的"贴边/最小化"形态 | `fwMini` / `fwMiniRestore` / `fwOnMiniPan` + `fwEnsureMini` | 贴边小图标：缩成 58×58 方块贴边、点击还原、拖动换边 |
 | `MWThemeManager` 读 plist 主题 | `FW_STYLES` 5 套内嵌配色 + 包内设置 | 不读 MW 的 plist，可由用户改圆角/投影 |
 | `MWSceneHelper` 找 `FBScene`（6 种策略） | `fwFindScene` 同策略 JS 版 | 含 `_scenesByID`、句柄映射、`allScenes`、`SBSceneIdentityProvider` |
 | `MWWindowView applyHostOrientation`（跟随宿主界面方向） | `fwEnsureLandscape` + `fwPatchManagedSettings` + `fwFollowOrientation` | 横屏专用应用请求横屏并等待其响应；开窗后方向变化也跟随 |
@@ -78,13 +83,13 @@ jinsb 常驻运行时 (SpringBoard)
 
 ```
 /workspace/floatwindow/            ← Git 仓库，已推送 GitHub
-├── repo.json                     ★ 单文件自包含源（约 182KB，含内联脚本与图标；脚本 60KB < 192KB 常驻上限）
+├── repo.json                     ★ 单文件自包含源（约 203KB，含内联脚本与图标；脚本 77KB < 192KB 常驻上限）
 ├── docs/                         ★ GitHub Pages 站点根（标准多文件源）
 │   ├── index.html                源介绍页（含一键复制地址）
 │   ├── repo.json
 │   ├── icon.png
 │   ├── icons/com.johnherry.floatwindow.png
-│   └── packages/com.johnherry.floatwindow-2.1.0.json
+│   └── packages/com.johnherry.floatwindow-2.2.0.json
 ├── source/                       可编辑源工程（交给 make_source.py 重建）
 │   ├── source.json
 │   ├── icon.png
@@ -93,7 +98,7 @@ jinsb 常驻运行时 (SpringBoard)
 ├── build.sh                      ./build.sh 一键重建 docs/ 与 repo.json
 ├── README.md                     本文件
 └── build/                        构建中间件与模拟测试（未入库）
-    ├── mock_v2.js                v2 引擎的 jinsb 常驻运行时模拟测试（92 项断言）
+    ├── mock_v2.js                v2 引擎的 jinsb 常驻运行时模拟测试（135 项断言）
     └── v1_backup/                1.0.0 的 tweak.js / package.json 备份
 ```
 
@@ -103,7 +108,7 @@ jinsb 常驻运行时 (SpringBoard)
 |---|---|
 | 仓库 | https://github.com/jiangnan1314/jinsb-floatwindow |
 | 单文件源（raw） | https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json |
-| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.1.0/repo.json |
+| 单文件源（备用 jsDelivr，raw 慢/不通时用） | https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.2.0/repo.json |
 | Pages 站点（源地址 + 介绍页） | https://jiangnan1314.github.io/jinsb-floatwindow/ |
 
 ---
@@ -114,10 +119,10 @@ jinsb 常驻运行时 (SpringBoard)
 
 1. 打开 jinsb → **Sources** 标签 → 右上角 `+` → 粘贴直链：
    `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
-   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.1.0/repo.json`）
-2. 刷新源 → 找到 **小窗 Pro**（2.1.0）→ 安装。
+   （若 raw 打不开，改用备用直链 `https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.2.0/repo.json`）
+2. 刷新源 → 找到 **小窗 Pro**（2.2.0）→ 安装。
 3. jinsb → **Tweaks** 页：确认「小窗 Pro」开启；**建议把内置 MilkyWay 关掉**（不是必须，但关掉后只有一套手势与一套窗口样式）→ 点一次 **Inject**。
-   - 若之前装过 1.0.0 / 2.0.x，先更新到 2.1.0 再 Inject。
+   - 若之前装过 1.x / 2.0.x / 2.1.0，先更新到 2.2.0 再 Inject。
 
 **方式二：整目录托管（Pages）**
 
@@ -137,8 +142,10 @@ python3 tools/make_source.py <你的源>/source -o .
 - 多任务界面 → **长按应用卡片 0.45 秒** → 打开小窗。
 - 主屏 → **长按图标 → “小窗打开”**。
 - 小窗操作：
-  - 顶部**小白条**：上下拖 = 等比缩放（上拉变大 / 下拉变小）；左右拖 = 移动窗口；双击 = 放大/还原。
-  - 底部**小白条**：向上推 = 关闭小窗（推过 26pt 或快速上滑即关，否则回弹）。
+  - 顶部**小白条**：**按住拖动 = 移动窗口**（平滑跟手 + 松手惯性）；拖到左右边缘会磁吸，松手后**缩成小图标贴边**；**双击 = 全屏 / 还原**。
+  - 底部**小白条**：**向上推 = 关闭小窗**（推过 26pt 或快速上滑即关，否则回弹）；**向下滑 = 全屏**（全屏时再下滑 = 还原）。
+  - 左右**下角小白条**（沿圆角边框）：**按住拖动 = 等比调整大小**（右下角锚定左上、左下角锚定右上）。
+  - **贴边小图标**：点一下还原成原尺寸原位置；按住拖动可换边/换位置，松手吸附到最近左右边缘；应用退出时小图标随窗关闭。
   - 内容区域照常触摸操作应用。
 - 横屏应用/游戏：只支持横屏的应用会自动请求横屏并等应用切换后以横屏比例开窗；普通应用若自己转横屏，窗口也会在 1 秒内跟着切换比例。
 - 设置项（12 项，jinsb → 小窗 Pro）：
@@ -149,34 +156,38 @@ python3 tools/make_source.py <你的源>/source -o .
   - `cornerRadius` 圆角 8–32（默认 20）；`shadowOn` 投影
   - `keyboard` 用 SpringBoard 场景视图承载（键盘可用；关掉=强制图层容器路线）
   - `keepAlive` 后台保活
-- 排查：看 jinsb 日志里 `[小窗]` 开头的行（`宿主窗口就绪` / `卡片长按` / `开窗请求` / `请求场景横屏` / `窗口已开 … 尺寸 WxH sceneView|container 横屏|竖屏` / `方向更新` / `找不到场景，放弃` / `已关闭`）。改设置后需要重新 Inject 生效（脚本也响应 `onPrefs` 即时重排已开窗口）。
+- 排查：看 jinsb 日志里 `[小窗]` 开头的行（`宿主窗口就绪` / `卡片长按` / `开窗请求` / `请求场景横屏` / `窗口已开 … 尺寸 WxH sceneView|container 横屏|竖屏` / `全屏展开` / `全屏还原` / `贴边小图标 … 左|右 x,y` / `恢复小窗` / `方向更新` / `找不到场景，放弃` / `已关闭`）。改设置后需要重新 Inject 生效（脚本也响应 `onPrefs` 即时重排已开窗口）。
 
 ---
 
 ## 六、验证情况（如实说明）
 
-已完成（本地 + 模拟运行时 `build/mock_v2.js`，**92 项断言全通过**）：
+已完成（本地 + 模拟运行时 `build/mock_v2.js`，**135 项断言全通过**）：
 
-1. `node --check` 语法通过；`make_source.py` 构建通过；`prefs` 的 choice 默认值在 options 内、脚本 60 KB < 常驻模式 `0x30000` 上限；包描述/作者/版本齐备。
+1. `node --check` 语法通过；`make_source.py` 构建通过；`prefs` 的 choice 默认值在 options 内、脚本 77KB < 常驻模式 `0x30000` 上限；包描述/作者/版本齐备。
 2. 模拟器覆盖：
    - 启动：创建 `FWWindow`（hidden=false, level=950）与 `FWRootView`，所有 `hook` 均命中真实类方法（无丢失）；
    - 卡片长按：`didMoveToWindow`/`layoutSubviews` 补挂 `fw.open` 长按（0.45s、delegate 已设、重复不叠加）；
-   - 开窗：默认 157×340（屏宽 40%）、居中 y=102、完全在屏内；结构 card>surface>[stage, topBar(40×5 白条), bottomBar(40×5 白条)]；窗口内无任何文字/标题/旧按钮；内容铺满 stage 并等比缩放居中；圆角/描边/配色/投影；RBS 断言；场景管理器登记与激活；
-   - 点击穿透：顶部/底部小白条可命中、内容区命中应用、窗口外返回 nil、根视图空白不吞触摸；
-   - 顶部小白条：左右拖移动（越界夹回、拖回原位）；上下拖等比缩放（+60 高宽等比、底边不变、最小宽 140、不出屏）；双击放大到安全区（圆角 12、小白条跟随）再双击还原；
-   - 底部小白条：上推时跟手上移并变淡；推过阈值关闭并清理（移除视图、断言 invalidate、场景控制器 invalidate、停止保活）；推不够松手回弹不关窗；
-   - 横屏游戏：只支持横屏的应用收到 `interfaceOrientation=4` 的场景设置 → 应用响应后以 322×149 横屏比例开窗，内容旋转 90° 并等比缩放；横屏窗口同样能用顶部小白条缩放；运行中应用自己转横屏/竖屏时窗口自动跟随切比例（方向更新日志）；
+   - 开窗：默认 157×340（屏宽 40%）、居中 y=102、完全在屏内；结构 card>surface>[stage, topBar, bottomBar, gripL, gripR]；窗口内无任何文字/标题/旧按钮；内容铺满 stage 并等比缩放居中；圆角/描边/配色/投影；RBS 断言；场景管理器登记与激活；
+   - 小白条：顶部 40×5 白条居中贴顶、底部 40×5 白条居中贴底；左右下角 46×46 触摸区贴角，白条沿圆角弧线旋转 ±45°、长度随圆角变化、白色；
+   - 点击穿透：上/下小白条与两个下角白条可命中、内容区命中应用、窗口外返回 nil、根视图空白不吞触摸；
+   - 顶部白条：只移动不改尺寸（高度保持 340）；拖动是逐帧动画（起步未跳变、过程插值）；拖到右/左边缘磁吸贴边；松手贴边 → 0.28s 缩成 58×58 小图标贴边（左 x=6 / 右 x=329，y=窗口中线）；贴边日志；小图标首字母 S 居中、样式随主题、可被命中、图标外区域穿透；点击恢复原尺寸原位置、小图标移除、恢复日志；小图标拖动换边再吸附（右→左）；贴边状态下应用退出窗口与小图标一起清理；
+   - 底部白条：上推跟手上移+变淡、推过阈值关闭并清理（移除视图、断言 invalidate、场景控制器 invalidate、停保活）；推不够回弹不关窗；下滑跟手（限 22pt）、下滑不够不变、下滑触发全屏（动画过程尺寸介于两者之间）、全屏 [8,67,377,743] 圆角 12 角条隐藏，再下滑还原（圆角 20 角条恢复）；
+   - 下角白条：右下角沿对角拖 = 左上角不动等比放大、内拖到底最小宽 140、外拖到底不超屏、左下角拖放大锚定右上角、缩放后内容仍等比铺满；横屏窗口下角缩放保持横向比例、最小宽 140；
+   - 双击顶条：放大/还原（带 0.30s 动画）；
+   - 横屏游戏：只支持横屏的应用收到 `interfaceOrientation=4` 的场景设置 → 应用响应后以 322×149 横屏比例开窗，内容旋转 90° 并等比缩放；运行中应用自己转横屏/竖屏时窗口自动跟随切比例；
    - 保活：每秒把场景拉回前台；`setDeactivationReasons:` 只拦托管场景、其它场景透传；`FBScene updateSettings:*` 强制 foreground；激活组件 `setForeground:NO→YES`；键盘焦点钩子只拦宿主窗口；`_setLayers:` 刷新容器宿主；
-   - 偏好热更新：切霜白、改圆角、关投影即时生效；应用退出自动关窗；图标菜单过滤 MW 项并追加“小窗打开”、点击被接管；`mw_longPressAction:` 被接管；关掉 `keyboard` 走图层容器路线（2 个图层宿主）；未运行应用 `launchApplicationWithIdentifier:suspended:YES` 后 28 次重试放弃不崩；总开关 off/on 正常；
+   - 偏好热更新：切霜白、改圆角（下角白条随之重新摆放）、关投影即时生效；应用退出自动关窗；图标菜单过滤 MW 项并追加“小窗打开”、点击被接管；`mw_longPressAction:` 被接管；关掉 `keyboard` 走图层容器路线（2 个图层宿主）；未运行应用 `launchApplicationWithIdentifier:suspended:YES` 后 28 次重试放弃不崩；总开关 off/on 正常；
    - 全程未出现任何 `MW*` 类调用。
 
 **没有做的（沙箱内无法验证，需要真机确认）：**
 
 - 真机 iOS 27 + jinsb 注入下的实际画面与交互。已知需要真机确认/可能出问题的点：
-  1. `FWWindow` 作为 `UIWindow` 子类用 `initWithWindowScene:` 创建后、仅 `hidden=NO` 不设 rootViewController 的悬浮窗口能否正常显示并接收触摸（2.0 若已正常显示则沿用同一宿主实现，风险低）；
-  2. 横屏请求：`FBScene updateSettings` 写 `interfaceOrientation=4` 后，游戏是否会把 `clientSettings.interfaceOrientation` 切到 4（切了才会以横屏开窗；2.4 秒内没切会按原方向开窗并在日志写“应用未响应横屏”）。如果某游戏不响应场景方向，需要再考虑直接旋转内容或驱动应用方向的其他私有接口；
-  3. `UIWindowScene` 的 `_sceneView` / `newSceneViewController` 私有方法在 27.x 上的行为（失败自动回退图层容器路线）；
-  4. 小白条在浅色内容上的辨识度（白色 94% 不透明 + 轻微投影），以及 64×24 触摸区手感；如需更大/更小可在脚本顶部常量 `FW_PILL_W/FW_BAR_TOUCH_*/FW_BAR_INSET` 调整。
+  1. 帧动画是在 `every(0.02)` 定时器里逐帧 `setFrame`，真机 SpringBoard 主线程繁忙时可能掉帧（视觉上略卡但不会错位）；如需要可调 `FW_ANIM_STEP` 与各动画时长；
+  2. 旋转的下角白条：`setBounds` + `setCenter` + `setTransform` 在 iOS 上的绘制与命中（触摸区是**未旋转**的 46×46 透明容器，白条本身不接收触摸，命中不受影响）；如圆角 max 40 时弧线位置若偏内/偏外，可调 `fwLayoutWin` 里的 `gd = (r - 4.5)`；
+  3. 小图标内的应用名首字为纯文本（未取应用图标），中文/英文均取首字符；如需真实应用图标可后续改用 `SBApplication` 的图标接口；
+  4. `UIWindowScene` 的 `_sceneView` / `newSceneViewController` 私有方法在 27.x 上的行为（失败自动回退图层容器路线）；
+  5. 贴边判定：拖到距左右边缘 18pt 内松手即变图标（`FW_EDGE_SNAP`），全屏状态不能拖动顶条（双击或底条下滑还原）。
 
 **回滚**：jinsb → Sources 里关闭/卸载「小窗 Pro」→ 注销（Respring）。本包不修改任何系统文件；关闭开关或卸载后宿主窗口随脚本停止一并消失。内置 MilkyWay 是 jinsb 自带组件，本包没有改动它。
 

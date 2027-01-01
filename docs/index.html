@@ -72,13 +72,13 @@
     <img src="icon.png" alt="小窗 Pro 图标">
     <div>
       <h1>小窗 Pro · Floating Window</h1>
-      <p class="sub">jinsb 注入版 iOS 独立小窗引擎：去标题栏，上下<b>小白条</b>控制缩放/移动/关闭，横屏游戏自动横屏，<b>不依赖</b>内置 MilkyWay。</p>
+      <p class="sub">jinsb 注入版 iOS 独立小窗引擎：上下<b>小白条</b>移动/关闭/全屏，左右下角白条缩放，拖到边缘自动缩成<b>小图标贴边</b>；拖动带缓动惯性，横屏游戏自动横屏，<b>不依赖</b>内置 MilkyWay。</p>
       <div class="badges">
         <span class="badge">iOS 27.0–27.2</span>
         <span class="badge">jinsb 2.x</span>
         <span class="badge">无需越狱</span>
         <span class="badge">独立引擎</span>
-        <span class="badge">版本 2.1.0</span>
+        <span class="badge">版本 2.2.0</span>
       </div>
     </div>
   </header>
@@ -93,7 +93,7 @@
     </div>
     <div class="tag alt">备用直链 · jsDelivr CDN（raw 打不开时用这条）</div>
     <div class="url">
-      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.1.0/repo.json</code>
+      <code id="u3">https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.2.0/repo.json</code>
       <button class="copy" data-copy="u3">复制</button>
     </div>
   </section>
@@ -111,10 +111,12 @@
     <h2><span class="n">3</span>在 jinsb 中安装</h2>
     <ol>
       <li>jinsb → <b>Sources</b> 标签 → 右上角 <span class="kbd">+</span> → 粘贴上面任一地址。</li>
-      <li>刷新源，找到 <b>小窗 Pro</b>（2.1.0）→ 安装。</li>
+      <li>刷新源，找到 <b>小窗 Pro</b>（2.2.0）→ 安装。</li>
       <li>确认 <b>Tweaks</b> 页里 <b>小窗 Pro</b> 已开启；建议把内置 <b>MilkyWay</b> 关掉（避免两套长按手势并存）→ 点一次 <b>Inject</b>。</li>
       <li>上滑进多任务 → <b>长按应用卡片 0.45 秒</b>开小窗；或主屏长按图标 → <b>“小窗打开”</b>。</li>
-      <li>顶部<b>小白条</b>：上下拖等比缩放、左右拖移动窗口、双击放大/还原；底部<b>小白条</b>：向上推关闭小窗。</li>
+      <li>顶部<b>小白条</b>：按住拖动移动窗口（带缓动与惯性），拖到左右边缘松手 → 自动缩成<b>小图标贴边</b>（点小图标还原，拖小图标可换边），双击 = 全屏 / 还原。</li>
+      <li>底部<b>小白条</b>：向上推关闭小窗，向下滑全屏（全屏时再下滑还原）。</li>
+      <li>左右<b>下角白条</b>（沿圆角边框）：按住拖动 → 等比调整窗口大小。</li>
       <li>横屏游戏/应用会自动请求横屏并以横屏比例开窗。</li>
     </ol>
   </section>
@@ -123,19 +125,19 @@
     <h2>包信息</h2>
     <div class="meta">
       <div class="wide"><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
-      <div><dt>版本 / 体积</dt><dd>2.1.0 · 60 KB</dd></div>
+      <div><dt>版本 / 体积</dt><dd>2.2.0 · 77 KB</dd></div>
       <div><dt>设置项</dt><dd>12 项（入口 / 外观 / 尺寸 / 保活…）</dd></div>
-      <div><dt>内置外观</dt><dd>5 套（玄夜 / 霜白 / 石墨 / 深海 / 樱粉）· 上下小白条</dd></div>
+      <div><dt>内置外观</dt><dd>5 套（玄夜 / 霜白 / 石墨 / 深海 / 樱粉）· 上下 + 下角小白条 · 贴边小图标</dd></div>
     </div>
     <div class="row">
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow">GitHub 仓库</a>
       <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow/blob/main/README.md">说明文档</a>
       <a class="btn" href="repo.json">repo.json（内联源）</a>
-      <a class="btn" href="packages/com.johnherry.floatwindow-2.1.0.json">分包 JSON</a>
+      <a class="btn" href="packages/com.johnherry.floatwindow-2.2.0.json">分包 JSON</a>
     </div>
   </section>
 
-  <footer>小窗 Pro 2.1.0 · 独立浮窗引擎（不依赖 MilkyWay）· 小白条交互 · 横屏游戏自动横屏 · 默认宽约屏宽 40%、高 ≤ 屏高 56%</footer>
+  <footer>小窗 Pro 2.2.0 · 独立浮窗引擎（不依赖 MilkyWay）· 小白条移动/关闭/全屏 · 下角白条缩放 · 贴边小图标 · 缓动惯性动画</footer>
 </div>
 <script>
   document.querySelectorAll('button.copy').forEach(function (btn) {

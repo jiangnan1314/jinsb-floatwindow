@@ -1,5 +1,5 @@
 {
  "name": "小窗 Pro · Floating Window",
- "description": "jinsb 注入版 iOS 独立小窗引擎（2.1）：上下小白条控制缩放/移动/关闭，去掉标题栏，横屏游戏自动横屏，默认窗口更短；不依赖内置 MilkyWay，无需越狱。",
+ "description": "jinsb 注入版 iOS 独立小窗引擎（2.2）：顶部白条拖动移动/靠边缩成小图标贴边，底部白条上推关闭、下滑全屏，左右下角白条等比缩放，拖动带缓动惯性动画，横屏游戏自动横屏；不依赖内置 MilkyWay，无需越狱。",
  "icon": "icon.png"
 }

@@ -1,9 +1,9 @@
 // ============================================================================
-//  小窗 Pro 2.0 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
+//  小窗 Pro 2.2 · 独立浮动窗口引擎（不依赖 jinsb 内置 MilkyWay）
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.1.0";
+const FW_VERSION = "2.2.0";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_W = 40;                // 小白条可见宽度
 const FW_PILL_H = 5;                 // 小白条厚度
@@ -11,6 +11,12 @@ const FW_BAR_TOUCH_W = 64;           // 小白条触摸区宽度
 const FW_BAR_TOUCH_H = 24;           // 小白条触摸区高度
 const FW_BAR_INSET = 4;              // 小白条距窗口边缘
 const FW_SWIPE_CLOSE = 26;           // 底部小白条上推关闭阈值
+const FW_SWIPE_FULL = 22;            // 底部小白条下滑全屏阈值
+const FW_GRIP_TOUCH = 46;            // 下角小白条触摸区边长
+const FW_GRIP_H = 4;                 // 下角小白条厚度
+const FW_EDGE_SNAP = 18;             // 拖到距左右边缘多少时磁吸
+const FW_MINI_SIZE = 58;             // 贴边小图标尺寸
+const FW_MINI_EDGE = 6;              // 小图标距屏幕边缘
 const FW_SHORTCUT_TYPE = "com.johnherry.floatwindow.open";
 const FW_MW_SHORTCUT_TYPE = "com.milkyway.reborn.openwindow";
 
@@ -55,6 +61,61 @@ function fwStyleName() {
 function fwStyle() { return FW_STYLES[fwStyleName()] || FW_STYLES.midnight; }
 function fwColor(c) {
   try { return fwK("UIColor").call("colorWithRed:green:blue:alpha:", c[0] / 255, c[1] / 255, c[2] / 255, c[3] == null ? 1 : c[3]); } catch (e) { return null; }
+}
+
+// ---------------- 轻量帧动画 ----------------
+// jinsb 脚本不能把 JS 函数当 block 传给 UIView 动画，这里用 after/定时器逐帧插值。
+const FW_ANIM_STEP = 0.02;           // 每帧推进的秒数
+let fwAnims = [];
+let fwAnimStop = null;
+function fwEase(t, kind) {
+  if (kind === 2) return 1 - Math.pow(1 - t, 3);      // 缓出
+  if (kind === 3) return 1 - Math.pow(1 - t, 4);      // 惯性缓出
+  if (kind === 1) return t * t;                        // 缓入
+  return t;
+}
+function fwAnimApply(st, kind, f) {
+  if (!st) return;
+  if (kind === "win") {
+    if (!st.win) return;
+    fwTry(() => st.win.call("setFrame:", [f[0], f[1], f[2], f[3]]));
+    fwLayoutWin(st);
+  } else if (kind === "mini") {
+    if (st.miniView) fwTry(() => st.miniView.call("setFrame:", [f[0], f[1], f[2], f[3]]));
+    if (st.miniLabel) fwTry(() => st.miniLabel.call("setFrame:", [0, 0, f[2], f[3]]));
+  }
+}
+function fwAnimCurrent(st, kind) {
+  if (kind === "mini" && st && st.miniView) return fwTry(() => st.miniView.call("frame"), [0, 0, FW_MINI_SIZE, FW_MINI_SIZE]);
+  return fwTry(() => st && st.win ? st.win.call("frame") : null, [0, 0, 0, 0]);
+}
+function fwAnimTick() {
+  const list = fwAnims.slice();
+  for (const a of list) {
+    if (fwAnims.indexOf(a) < 0) continue;
+    a.elapsed = (a.elapsed || 0) + FW_ANIM_STEP;
+    let p = a.dur <= 0 ? 1 : a.elapsed / a.dur;
+    if (p > 1) p = 1;
+    const q = fwEase(p, a.ease);
+    const f = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) f[i] = a.from[i] + (a.to[i] - a.from[i]) * q;
+    fwAnimApply(a.st, a.kind, f);
+    if (p >= 1) {
+      fwAnims.splice(fwAnims.indexOf(a), 1);
+      if (a.onDone) fwTry(() => a.onDone());
+    }
+  }
+  if (!fwAnims.length && fwAnimStop) { const stop = fwAnimStop; fwAnimStop = null; try { stop(); } catch (e) {} }
+}
+function fwAnimTo(st, kind, to, dur, ease, onDone) {
+  if (!st || !to) return;
+  const from = fwAnimCurrent(st, kind);
+  fwAnims = fwAnims.filter(a => !(a.st === st && a.kind === kind));
+  fwAnims.push({ st, kind, from: [from[0], from[1], from[2], from[3]], to: [to[0], to[1], to[2], to[3]], elapsed: 0, dur: Number(dur) || 0.2, ease: ease || 2, onDone: onDone || null });
+  if (!fwAnimStop) fwAnimStop = every(FW_ANIM_STEP, () => fwAnimTick());
+}
+function fwAnimCancel(st, kind) {
+  fwAnims = fwAnims.filter(a => a.st !== st || (kind && a.kind !== kind));
 }
 
 // ---------------- 全局状态 ----------------
@@ -283,7 +344,16 @@ function fwRootHit(point, ev) {
     const x = Number(point[0]), y = Number(point[1]);
     if (!isFinite(x) || !isFinite(y)) return null;
     for (let i = fwWins.length - 1; i >= 0; i--) {
-      const st = fwWins[i]; const w = st.win; if (!w) continue;
+      const st = fwWins[i];
+      if (st.mini && st.miniView) {
+        const mf = fwTry(() => st.miniView.call("frame"), null);
+        if (mf && x >= mf[0] && x <= mf[0] + mf[2] && y >= mf[1] && y <= mf[1] + mf[3]) {
+          const mh = fwTry(() => st.miniView.call("hitTest:withEvent:", [x - mf[0], y - mf[1]], ev), null);
+          if (mh) return mh;
+        }
+        continue;
+      }
+      const w = st.win; if (!w) continue;
       const f = fwTry(() => w.call("frame"), null); if (!f) continue;
       if (x >= f[0] && x <= f[0] + f[2] && y >= f[1] && y <= f[1] + f[3]) {
         const hit = fwTry(() => w.call("hitTest:withEvent:", [x - f[0], y - f[1]], ev), null);
@@ -303,6 +373,9 @@ function fwBuildClasses() {
     "fwTopPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnTopPan(g)); }],
     "fwBottomPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnBottomPan(g)); }],
     "fwTopDoubleTap:": ["v@:@", (self, orig, g) => { fwTry(() => { const st = fwWinByView(fwTry(() => g.call("view"), null), "topBar"); if (st) fwToggleMax(st); }); }],
+    "fwGripPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnGripPan(g)); }],
+    "fwMiniTap:": ["v@:@", (self, orig, g) => { fwTry(() => { const st = fwWinByView(fwTry(() => g.call("view"), null), "miniView"); if (st) fwMiniRestore(st); }); }],
+    "fwMiniPan:": ["v@:@", (self, orig, g) => { fwTry(() => fwOnMiniPan(g)); }],
   }), null);
   if (!tcls) { fwlog("FWTarget 类创建失败"); return false; }
   fwTarget = fwTry(() => tcls.call("alloc").call("init"), null);
@@ -382,19 +455,68 @@ function fwBuildChrome(st, frame) {
   fwTry(() => bottomBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
   const bottomPill = fwNewView([(FW_BAR_TOUCH_W - FW_PILL_W) / 2, (FW_BAR_TOUCH_H - FW_PILL_H) / 2, FW_PILL_W, FW_PILL_H]);
   fwTry(() => bottomPill.call("setUserInteractionEnabled:", false));
-  // 手势：顶部小白条拖动（上下缩放 / 左右移动）、双击放大还原；底部小白条上推关闭
+  // 左右下角小白条：贴圆角边框的一小段白色弧条（触摸区 46x46），拖动调整大小
+  const gripL = fwNewView([0, H - FW_GRIP_TOUCH, FW_GRIP_TOUCH, FW_GRIP_TOUCH]);
+  fwTry(() => gripL.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
+  const gripR = fwNewView([W - FW_GRIP_TOUCH, H - FW_GRIP_TOUCH, FW_GRIP_TOUCH, FW_GRIP_TOUCH]);
+  fwTry(() => gripR.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
+  const gripLP = fwNewView([0, 0, 14, FW_GRIP_H]);
+  const gripRP = fwNewView([0, 0, 14, FW_GRIP_H]);
+  fwTry(() => gripLP.call("setUserInteractionEnabled:", false));
+  fwTry(() => gripRP.call("setUserInteractionEnabled:", false));
+  // 手势：顶部白条拖动移动/双击放大还原；底部白条上推关闭、下滑全屏；下角白条拖动缩放
   fwAddPan(topBar, "fwTopPan:");
   fwAddTap(topBar, "fwTopDoubleTap:", 2);
   fwAddPan(bottomBar, "fwBottomPan:");
+  fwAddPan(gripL, "fwGripPan:");
+  fwAddPan(gripR, "fwGripPan:");
   fwTry(() => topBar.call("addSubview:", topPill));
   fwTry(() => bottomBar.call("addSubview:", bottomPill));
+  fwTry(() => gripL.call("addSubview:", gripLP));
+  fwTry(() => gripR.call("addSubview:", gripRP));
   fwTry(() => surface.call("addSubview:", stage));
   fwTry(() => surface.call("addSubview:", topBar));
   fwTry(() => surface.call("addSubview:", bottomBar));
+  fwTry(() => surface.call("addSubview:", gripL));
+  fwTry(() => surface.call("addSubview:", gripR));
   fwTry(() => card.call("addSubview:", surface));
   st.win = card; st.surface = surface; st.stage = stage;
   st.topBar = topBar; st.topPill = topPill; st.bottomBar = bottomBar; st.bottomPill = bottomPill;
+  st.gripL = gripL; st.gripR = gripR; st.gripLP = gripLP; st.gripRP = gripRP;
   return card;
+}
+// 贴边小图标的样式（圆角方块 + 应用名首字）
+function fwStyleMini(st) {
+  if (!st || !st.miniView) return;
+  const c = fwStyle();
+  const r = Math.min(16, fwRadius());
+  fwTry(() => st.miniView.call("setBackgroundColor:", fwColor(c.surface)));
+  fwTry(() => st.miniView.call("layer").call("setCornerRadius:", r));
+  fwTry(() => st.miniView.call("layer").call("setBorderWidth:", 1));
+  const bc = fwColor(c.border);
+  if (bc) fwTry(() => st.miniView.call("layer").call("setBorderColor:", bc.call("CGColor")));
+  const sh = !!fwPref("shadowOn", true);
+  fwTry(() => st.miniView.call("layer").call("setShadowOpacity:", sh ? 0.42 : 0));
+  fwTry(() => st.miniView.call("layer").call("setShadowRadius:", 12));
+  fwTry(() => st.miniView.call("layer").call("setShadowOffset:", [0, 5]));
+  if (sh) fwTry(() => st.miniView.call("layer").call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
+  const bright = (c.surface[0] + c.surface[1] + c.surface[2]) / 3;
+  if (st.miniLabel) fwTry(() => st.miniLabel.call("setTextColor:", fwColor(bright > 140 ? [20, 22, 28, 1] : [255, 255, 255, 1])));
+}
+function fwEnsureMini(st) {
+  if (st.miniView) return st.miniView;
+  const v = fwNewView([0, 0, FW_MINI_SIZE, FW_MINI_SIZE]);
+  if (!v) return null;
+  fwTry(() => v.call("setClipsToBounds:", true));
+  fwTry(() => v.call("setUserInteractionEnabled:", true));
+  const txt = (String(st.name || "?").trim().charAt(0) || "?").toUpperCase();
+  const label = fwNewLabel([0, 0, FW_MINI_SIZE, FW_MINI_SIZE], txt, 24, 0.5, fwColor([255, 255, 255, 1]), 1);
+  if (label) fwTry(() => v.call("addSubview:", label));
+  fwAddTap(v, "fwMiniTap:", 1);
+  fwAddPan(v, "fwMiniPan:");
+  st.miniView = v; st.miniLabel = label;
+  fwStyleMini(st);
+  return v;
 }
 function fwApplyStyle(st) {
   if (!st || !st.win) return;
@@ -406,10 +528,10 @@ function fwApplyStyle(st) {
   const bc = fwColor(c.border);
   if (bc) fwTry(() => st.surface.call("layer").call("setBorderColor:", bc.call("CGColor")));
   fwTry(() => st.stage.call("setBackgroundColor:", fwColor(c.stage)));
-  for (const pill of [st.topPill, st.bottomPill]) {
+  for (const pill of [st.topPill, st.bottomPill, st.gripLP, st.gripRP]) {
     if (!pill) continue;
     fwTry(() => pill.call("setBackgroundColor:", fwColor(FW_PILL_COLOR)));
-    fwTry(() => pill.call("layer").call("setCornerRadius:", FW_PILL_H / 2));
+    fwTry(() => pill.call("layer").call("setCornerRadius:", (pill === st.gripLP || pill === st.gripRP ? FW_GRIP_H : FW_PILL_H) / 2));
     fwTry(() => pill.call("layer").call("setShadowOpacity:", 0.32));
     fwTry(() => pill.call("layer").call("setShadowRadius:", 3));
     fwTry(() => pill.call("layer").call("setShadowOffset:", [0, 1]));
@@ -422,8 +544,9 @@ function fwApplyStyle(st) {
     fwTry(() => layer.call("setShadowRadius:", 20));
     fwTry(() => layer.call("setShadowOffset:", [0, 8]));
     if (shadow) fwTry(() => layer.call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
-    else fwTry(() => layer.call("setShadowPath:", null));
+    else { fwTry(() => layer.call("setShadowPath:", null)); st._shadowKey = ""; }
   }
+  if (st.miniView) fwStyleMini(st);
 }
 
 // ============================================================================
@@ -703,46 +826,76 @@ function fwLayoutWin(st) {
   const barX = (W - FW_BAR_TOUCH_W) / 2;
   fwTry(() => st.topBar.call("setFrame:", [barX, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]));
   fwTry(() => st.bottomBar.call("setFrame:", [barX, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]));
+  // 左右下角白条：沿圆角弧线摆放（跟随圆角半径，全屏时隐藏）
+  const gt = FW_GRIP_TOUCH;
+  fwTry(() => st.gripL.call("setFrame:", [0, H - gt, gt, gt]));
+  fwTry(() => st.gripR.call("setFrame:", [W - gt, H - gt, gt, gt]));
+  const showGrip = !st.maxed && W > gt * 2.2 && H > gt * 2.2;
+  fwTry(() => st.gripL.call("setHidden:", !showGrip));
+  fwTry(() => st.gripR.call("setHidden:", !showGrip));
+  const glen = fwClamp(r * 0.9, 10, 22);
+  const gd = Math.max(3, r - 4.5) * 0.70710678;
+  const c45 = 0.70710678;
+  const cxR = (W - r + gd) - (W - gt), cyR = (H - r + gd) - (H - gt);
+  const cxL = (r - gd) - 0, cyL = (H - r + gd) - (H - gt);
+  for (const g of [[st.gripRP, cxR, cyR, c45, -c45, c45, c45], [st.gripLP, cxL, cyL, c45, c45, -c45, c45]]) {
+    const pill = g[0]; if (!pill) continue;
+    fwTry(() => pill.call("setTransform:", [1, 0, 0, 1, 0, 0]));
+    fwTry(() => pill.call("setBounds:", [0, 0, glen, FW_GRIP_H]));
+    fwTry(() => pill.call("setCenter:", [g[1], g[2]]));
+    fwTry(() => pill.call("setTransform:", [g[3], g[4], g[5], g[6], 0, 0]));
+  }
   if (st.content) {
     const m = st.metrics || { refW: 1, refH: 1, dispW: 1, dispH: 1, angle: 0 };
-    const s = Math.min(W / Math.max(1, m.dispW), H / Math.max(1, m.dispH));
+    const sc = Math.min(W / Math.max(1, m.dispW), H / Math.max(1, m.dispH));
     const a = m.angle || 0, cos = Math.cos(a), sin = Math.sin(a);
     fwTry(() => st.content.call("setBounds:", [0, 0, m.refW, m.refH]));
     fwTry(() => st.content.call("setCenter:", [W / 2, H / 2]));
-    fwTry(() => st.content.call("setTransform:", [s * cos, s * sin, -s * sin, s * cos, 0, 0]));
+    fwTry(() => st.content.call("setTransform:", [sc * cos, sc * sin, -sc * sin, sc * cos, 0, 0]));
   }
-  if (fwPref("shadowOn", true)) {
-    fwTry(() => st.win.call("layer").call("setShadowPath:", fwK("UIBezierPath").call("bezierPathWithRoundedRect:cornerRadius:", [0, 0, W, H], r).call("CGPath")));
+  if (!st.mini && fwPref("shadowOn", true)) {
+    const sk = Math.round(W) + "x" + Math.round(H) + "/" + r;
+    if (st._shadowKey !== sk) {
+      st._shadowKey = sk;
+      fwTry(() => st.win.call("layer").call("setShadowPath:", fwK("UIBezierPath").call("bezierPathWithRoundedRect:cornerRadius:", [0, 0, W, H], r).call("CGPath")));
+    }
   }
 }
 function fwToggleMax(st) {
   if (!st || !st.win) return;
+  if (st.mini) { fwMiniRestore(st); return; }
   const sc = fwScreen();
   const f = fwTry(() => st.win.call("frame"), null);
   if (!f) return;
   fwBringToFront(st);
+  let target = null;
   if (!st.maxed) {
-    st.normal = f;
+    st.normal = [f[0], f[1], f[2], f[3]];
     st.maxed = true;
     const ins = fwSafeInsets();
     const x = 8, y = Math.round(ins[0]) + 8, w = sc[0] - 16, h = sc[1] - y - Math.round(ins[2]) - 8;
-    fwTry(() => st.win.call("setFrame:", [x, y, Math.max(120, w), Math.max(160, h)]));
+    target = [x, y, Math.max(120, w), Math.max(160, h)];
   } else {
     st.maxed = false;
-    if (st.normal) fwTry(() => st.win.call("setFrame:", st.normal));
+    target = st.normal ? st.normal : [Math.round((sc[0] - f[2]) / 2), 102, f[2], f[3]];
   }
   fwApplyStyle(st);
   fwLayoutWin(st);
+  fwAnimTo(st, "win", target, 0.30, 2);
+  fwlog(st.maxed ? "全屏展开:" : "全屏还原:", st.bid, Math.round(target[2]) + "x" + Math.round(target[3]));
 }
-// 顶部小白条：上下拖 = 等比缩放（底边不动，上拉变大 / 下拉变小）；左右拖 = 移动窗口（全方向跟手）
+// 顶部小白条：按住拖动 = 移动窗口（平滑跟手 + 松手惯性）；拖到左右边缘松手 = 自动缩成小图标贴边
 function fwOnTopPan(g) {
   const st = fwWinByView(fwTry(() => g.call("view"), null), "topBar"); if (!st) return;
   const state = Number(fwTry(() => g.call("state"), 0));
+  const sc = fwScreen();
   if (state === 1) {
     const f = fwTry(() => st.win.call("frame"), null); if (!f) return;
+    if (st.maxed || st.mini) { st.tDrag = null; return; }
     const loc = fwTry(() => g.call("locationInView:", fwRoot), [0, 0]) || [0, 0];
-    st.tDrag = { f: f.slice(), loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], mode: "" };
+    st.tDrag = { f: [f[0], f[1], f[2], f[3]], loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], last: [f[0], f[1], f[2], f[3]], edge: "", moved: false };
     fwBringToFront(st);
+    fwAnimCancel(st, "win");
     return;
   }
   if (state === 2) {
@@ -750,39 +903,83 @@ function fwOnTopPan(g) {
     const loc = fwTry(() => g.call("locationInView:", fwRoot), null); if (!loc) return;
     const lx = Number(loc[0]) || 0, ly = Number(loc[1]) || 0;
     const dx = lx - d.loc[0], dy = ly - d.loc[1];
-    if (!d.mode) {
-      if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-      d.mode = Math.abs(dx) >= Math.abs(dy) ? "move" : "resize";
-    }
-    const sc = fwScreen();
-    if (d.mode === "move") {
-      let nx = lx - (d.loc[0] - d.f[0]), ny = ly - (d.loc[1] - d.f[1]);
-      nx = fwClamp(nx, 0, Math.max(0, sc[0] - d.f[2]));
-      ny = fwClamp(ny, 0, Math.max(0, sc[1] - d.f[3]));
-      fwTry(() => st.win.call("setFrame:", [Math.round(nx), Math.round(ny), d.f[2], d.f[3]]));
-      fwLayoutWin(st);
-      return;
-    }
-    const m = st.metrics || { dispW: 1, dispH: 2 };
-    const aspect = (m.dispH / Math.max(1, m.dispW)) || 2.168;
-    const ins = fwSafeInsets();
-    const bottom = d.f[1] + d.f[3];
-    const minH = Math.max(90, FW_MIN_W * aspect);
-    const maxH = Math.max(minH, Math.min(sc[1] - 8, bottom - Math.round(ins[0]) - 4));
-    let nh = fwClamp(d.f[3] - dy, minH, maxH);
-    let nw = nh / aspect;
-    const maxW = sc[0] - 16;
-    if (nw > maxW) { nw = maxW; nh = nw * aspect; }
-    if (nw < FW_MIN_W) { nw = FW_MIN_W; nh = nw * aspect; }
-    let nx = fwClamp(d.f[0] + (d.f[2] - nw) / 2, 4, Math.max(4, sc[0] - nw - 4));
-    let ny = Math.max(bottom - nh, Math.round(ins[0]) + 4);
-    fwTry(() => st.win.call("setFrame:", [Math.round(nx), Math.round(ny), Math.round(nw), Math.round(nh)]));
-    fwLayoutWin(st);
+    if (!d.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    d.moved = true;
+    const maxX = Math.max(0, sc[0] - d.f[2]), maxY = Math.max(0, sc[1] - d.f[3]);
+    let nx = fwClamp(d.f[0] + dx, 0, maxX), ny = fwClamp(d.f[1] + dy, 0, maxY);
+    let edge = "";
+    if (nx <= FW_EDGE_SNAP) { nx = 0; edge = "L"; }
+    else if (nx >= maxX - FW_EDGE_SNAP) { nx = maxX; edge = "R"; }
+    d.edge = edge;
+    d.last = [Math.round(nx), Math.round(ny), d.f[2], d.f[3]];
+    fwAnimTo(st, "win", d.last, 0.10, 2);
     return;
   }
-  if (state === 3 || state === 4) st.tDrag = null;
+  if (state === 3 || state === 4) {
+    const d = st.tDrag; if (!d) return;
+    st.tDrag = null;
+    if (!d.moved) return;
+    let vx = 0, vy = 0;
+    try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) { vx = Number(v[0]) || 0; vy = Number(v[1]) || 0; } } catch (e) {}
+    if (state === 4) { fwAnimTo(st, "win", d.last, 0.16, 2); return; }
+    if (d.edge === "L" || d.edge === "R") { fwMini(st, d.edge); return; }
+    const maxX = Math.max(0, sc[0] - d.f[2]), maxY = Math.max(0, sc[1] - d.f[3]);
+    const tx = fwClamp(d.last[0] + vx * 0.12, 0, maxX);
+    const ty = fwClamp(d.last[1] + vy * 0.12, 0, maxY);
+    let side = "";
+    if (tx <= 0.5 && (d.last[0] <= 0.5 || vx < -320)) side = "L";
+    else if (tx >= maxX - 0.5 && (d.last[0] >= maxX - 0.5 || vx > 320)) side = "R";
+    if (side) { fwMini(st, side); return; }
+    const fast = Math.abs(vx) > 320 || Math.abs(vy) > 320;
+    fwAnimTo(st, "win", [Math.round(tx), Math.round(ty), d.f[2], d.f[3]], fast ? 0.34 : 0.22, fast ? 3 : 2);
+  }
 }
-// 底部小白条：向上推 → 关闭小窗；没推够松手就回弹
+// 左右下角小白条：拖动按比例调整大小（右下角锚定左上，左下角锚定右上）
+function fwOnGripPan(g) {
+  const v = fwTry(() => g.call("view"), null); if (!v) return;
+  const st = fwWinByView(v, "gripR") || fwWinByView(v, "gripL"); if (!st) return;
+  const side = fwSame(st.gripR, v) ? "R" : "L";
+  const state = Number(fwTry(() => g.call("state"), 0));
+  if (state === 1) {
+    const f = fwTry(() => st.win.call("frame"), null); if (!f || st.maxed || st.mini) { st.gDrag = null; return; }
+    const loc = fwTry(() => g.call("locationInView:", fwRoot), [0, 0]) || [0, 0];
+    st.gDrag = { side, f: [f[0], f[1], f[2], f[3]], loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], last: [f[0], f[1], f[2], f[3]] };
+    fwBringToFront(st);
+    fwAnimCancel(st, "win");
+    return;
+  }
+  if (state === 2) {
+    const d = st.gDrag; if (!d) return;
+    const loc = fwTry(() => g.call("locationInView:", fwRoot), null); if (!loc) return;
+    const dx = (Number(loc[0]) || 0) - d.loc[0], dy = (Number(loc[1]) || 0) - d.loc[1];
+    const sc = fwScreen();
+    const f0 = d.f, aspect = f0[3] / Math.max(1, f0[2]);
+    const k = 1 + aspect * aspect;
+    const proj = d.side === "R" ? (dx + dy * aspect) / k : (-dx + dy * aspect) / k;
+    let nw, nh, nx, ny;
+    if (d.side === "R") {
+      nx = f0[0]; ny = f0[1];
+      const maxW = Math.max(FW_MIN_W, sc[0] - nx - 4), maxH = Math.max(90, sc[1] - ny - 4);
+      nw = fwClamp(f0[2] + proj, FW_MIN_W, maxW);
+      nh = nw * aspect;
+      if (nh > maxH) { nh = maxH; nw = Math.max(FW_MIN_W, nh / aspect); }
+    } else {
+      const right = f0[0] + f0[2]; ny = f0[1];
+      const maxW = Math.max(FW_MIN_W, right - 4), maxH = Math.max(90, sc[1] - ny - 4);
+      nw = fwClamp(f0[2] + proj, FW_MIN_W, maxW);
+      nh = nw * aspect;
+      if (nh > maxH) { nh = maxH; nw = Math.max(FW_MIN_W, nh / aspect); }
+      nx = right - nw;
+    }
+    const frame = [Math.round(nx), Math.round(ny), Math.round(nw), Math.round(nh)];
+    fwTry(() => st.win.call("setFrame:", frame));
+    fwLayoutWin(st);
+    st.gDrag.last = frame;
+    return;
+  }
+  if (state === 3 || state === 4) st.gDrag = null;
+}
+// 底部小白条：向上推 = 关闭小窗；向下滑 = 全屏 / 还原；没到位松手会回弹
 function fwOnBottomPan(g) {
   const st = fwWinByView(fwTry(() => g.call("view"), null), "bottomBar"); if (!st) return;
   const state = Number(fwTry(() => g.call("state"), 0));
@@ -792,29 +989,120 @@ function fwOnBottomPan(g) {
     return [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
   };
   if (state === 1) {
-    st.bDrag = true; st.bBase = baseFrame(); st.bTy = 0;
+    st.bDrag = true; st.bBase = baseFrame(); st.bTy = 0; st.bDir = "";
     return;
   }
   if (state === 2) {
     if (!st.bDrag) return;
     const t = fwTry(() => g.call("translationInView:", fwRoot), [0, 0]) || [0, 0];
-    const ty = fwClamp(Number(t[1] || 0), -60, 0);
+    const rawY = Number(t[1] || 0);
     const b = st.bBase || baseFrame();
-    fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
-    fwTry(() => st.surface.call("setAlpha:", 1 - Math.min(1, (-ty) / 60) * 0.45));
-    st.bTy = ty;
+    if (rawY < 0) {
+      st.bDir = "up";
+      const ty = fwClamp(rawY, -60, 0);
+      fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
+      fwTry(() => st.surface.call("setAlpha:", 1 - Math.min(1, (-ty) / 60) * 0.45));
+      st.bTy = ty;
+    } else {
+      st.bDir = "down";
+      const ty = fwClamp(rawY, 0, 22);
+      fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
+      fwTry(() => st.surface.call("setAlpha:", 1));
+      st.bTy = ty;
+    }
     return;
   }
   if (state === 3 || state === 4) {
     if (!st.bDrag) return;
     st.bDrag = false;
     const b = st.bBase || baseFrame();
-    let ty = st.bTy || 0, vy = 0;
+    const ty = st.bTy || 0, dir = st.bDir || (ty < 0 ? "up" : "down");
+    let vy = 0;
     try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) vy = Number(v[1]) || 0; } catch (e) {}
-    st.bTy = 0;
-    if (state === 3 && (ty <= -FW_SWIPE_CLOSE || vy <= -320)) { fwCloseWin(st); return; }
+    st.bTy = 0; st.bDir = "";
     fwTry(() => st.surface.call("setAlpha:", 1));
     fwTry(() => st.bottomBar.call("setFrame:", b));
+    if (state !== 3) return;
+    if (dir === "up" && (ty <= -FW_SWIPE_CLOSE || vy <= -320)) { fwCloseWin(st); return; }
+    if (dir === "down" && (ty >= FW_SWIPE_FULL || vy >= 320)) { fwToggleMax(st); return; }
+  }
+}
+// 贴边小图标：松手靠边时把窗口收成圆角小方块贴在左/右边缘
+function fwMini(st, side) {
+  if (!st || !st.win || st.mini || !fwEnabled()) return;
+  const sc = fwScreen(), ins = fwSafeInsets();
+  const f = fwTry(() => st.win.call("frame"), [0, 0, FW_MINI_SIZE, FW_MINI_SIZE]) || [0, 0, FW_MINI_SIZE, FW_MINI_SIZE];
+  st.restore = [f[0], f[1], f[2], f[3]];
+  const mv = fwEnsureMini(st); if (!mv) return;
+  const S = FW_MINI_SIZE;
+  const ix = side === "R" ? Math.max(0, sc[0] - FW_MINI_EDGE - S) : FW_MINI_EDGE;
+  const iy = fwClamp(Math.round(f[1] + f[3] / 2 - S / 2), Math.round(ins[0]) + 8, Math.max(Math.round(ins[0]) + 8, sc[1] - Math.round(ins[2]) - 8 - S));
+  const target = [ix, iy, S, S];
+  fwAnimCancel(st, "win");
+  st.mini = true; st.miniSide = side; st.maxed = false;
+  if (fwRoot) fwTry(() => fwRoot.call("addSubview:", mv));
+  fwTry(() => mv.call("setAlpha:", 1));
+  fwTry(() => mv.call("setHidden:", false));
+  fwTry(() => mv.call("setFrame:", [f[0], f[1], f[2], f[3]]));
+  fwTry(() => st.win.call("setHidden:", true));
+  fwStyleMini(st);
+  fwAnimTo(st, "mini", target, 0.28, 2, () => { st.miniFrame = target.slice(); });
+  fwlog("贴边小图标:", st.bid, side === "R" ? "右" : "左", ix + "," + iy);
+}
+// 点小图标 / 再点：还原成原来的小窗
+function fwMiniRestore(st) {
+  if (!st || !st.mini) return;
+  const mv = st.miniView;
+  const cur = mv ? fwTry(() => mv.call("frame"), [0, 0, FW_MINI_SIZE, FW_MINI_SIZE]) : [0, 0, FW_MINI_SIZE, FW_MINI_SIZE];
+  let target = st.restore;
+  if (!target || !(target[2] > 0)) {
+    const sz = fwWindowSize(st.metrics || fwSceneMetrics(st.scene), fwScreen());
+    target = [Math.round((fwScreen()[0] - sz[0]) / 2), 102, sz[0], sz[1]];
+  }
+  st.mini = false; st.miniSide = ""; st.restore = null;
+  if (mv) { fwTry(() => mv.call("setHidden:", true)); fwTry(() => mv.call("removeFromSuperview")); }
+  fwAnimCancel(st, "mini");
+  fwTry(() => st.win.call("setHidden:", false));
+  fwTry(() => st.win.call("setFrame:", [cur[0], cur[1], cur[2], cur[3]]));
+  fwBringToFront(st);
+  fwApplyStyle(st);
+  fwAnimTo(st, "win", target, 0.30, 2);
+  fwlog("恢复小窗:", st.bid, target[2] + "x" + target[3]);
+}
+// 贴边小图标：拖动换边，点击还原
+function fwOnMiniPan(g) {
+  const st = fwWinByView(fwTry(() => g.call("view"), null), "miniView"); if (!st || !st.mini || !st.miniView) return;
+  const state = Number(fwTry(() => g.call("state"), 0));
+  const sc = fwScreen(), ins = fwSafeInsets();
+  const S = FW_MINI_SIZE;
+  if (state === 1) {
+    const f = fwTry(() => st.miniView.call("frame"), [0, 0, S, S]) || [0, 0, S, S];
+    const loc = fwTry(() => g.call("locationInView:", fwRoot), [0, 0]) || [0, 0];
+    st.mDrag = { f: [f[0], f[1], f[2], f[3]], loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], moved: false, last: [f[0], f[1], f[2], f[3]] };
+    fwAnimCancel(st, "mini");
+    return;
+  }
+  if (state === 2) {
+    const d = st.mDrag; if (!d) return;
+    const loc = fwTry(() => g.call("locationInView:", fwRoot), null); if (!loc) return;
+    const dx = (Number(loc[0]) || 0) - d.loc[0], dy = (Number(loc[1]) || 0) - d.loc[1];
+    if (!d.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    d.moved = true;
+    const nx = fwClamp(d.f[0] + dx, 0, Math.max(0, sc[0] - S));
+    const ny = fwClamp(d.f[1] + dy, Math.round(ins[0]) + 4, Math.max(Math.round(ins[0]) + 4, sc[1] - Math.round(ins[2]) - 4 - S));
+    fwTry(() => st.miniView.call("setFrame:", [nx, ny, S, S]));
+    st.miniSide = (nx + S / 2) < sc[0] / 2 ? "L" : "R";
+    d.last = [nx, ny, S, S];
+    return;
+  }
+  if (state === 3 || state === 4) {
+    const d = st.mDrag; if (!d) return;
+    st.mDrag = null;
+    if (!d.moved) { fwMiniRestore(st); return; }
+    const side = (d.last[0] + S / 2) >= sc[0] / 2 ? "R" : "L";
+    const ix = side === "R" ? Math.max(0, sc[0] - FW_MINI_EDGE - S) : FW_MINI_EDGE;
+    st.miniSide = side;
+    fwAnimTo(st, "mini", [ix, Math.round(d.last[1]), S, S], 0.22, 2);
   }
 }
 // 托管期间应用自己转了方向（如游戏加载完切横屏）：同步窗口比例与内容旋转
@@ -825,6 +1113,11 @@ function fwFollowOrientation(st) {
     const om = st.metrics;
     if (nm.landscape === om.landscape && Math.abs(nm.angle - om.angle) < 0.01 && Math.abs(nm.refW - om.refW) < 0.5 && Math.abs(nm.refH - om.refH) < 0.5) return;
     st.metrics = nm;
+    if (st.mini) {
+      const szm = fwWindowSize(nm, fwScreen());
+      if (st.restore) st.restore = [st.restore[0], st.restore[1], szm[0], szm[1]];
+      return;
+    }
     if (st.maxed) { fwLayoutWin(st); return; }
     const f = fwTry(() => st.win.call("frame"), null); if (!f) return;
     const sc = fwScreen(), ins = fwSafeInsets();
@@ -844,6 +1137,8 @@ function fwReleaseKeep(st) {
 }
 function fwCloseWin(st) {
   if (!st) return;
+  fwAnimCancel(st);
+  if (st.miniView) { fwTry(() => st.miniView.call("removeFromSuperview")); st.miniView = null; st.miniLabel = null; }
   const i = fwWins.indexOf(st);
   if (i >= 0) fwWins.splice(i, 1);
   fwKeepBidDel(st.bid);
@@ -935,7 +1230,7 @@ function fwCreateWin(bid, scene, sid) {
     if (y + ch > sc[1] - 8) y = Math.max(Math.round(ins[0]) + 4, sc[1] - ch - 8);
     const frame = [x, y, cw, ch];
 
-    const st = { bid, scene, sid: sid || fwSceneID(scene), name: bid, metrics: m, maxed: false, normal: null, tDrag: null, bDrag: false, bBase: null, bTy: 0, assertion: null, pathVC: null, mode: "", controller: null, content: null, handle: null, sceneHandle: null, mgr: null, win: null };
+    const st = { bid, scene, sid: sid || fwSceneID(scene), name: bid, metrics: m, maxed: false, normal: null, tDrag: null, bDrag: false, bBase: null, bTy: 0, bDir: "", gDrag: null, mDrag: null, mini: false, miniSide: "", miniView: null, miniLabel: null, miniFrame: null, restore: null, assertion: null, pathVC: null, mode: "", controller: null, content: null, handle: null, sceneHandle: null, mgr: null, win: null };
     try { const app = fwApp(bid); const dn = app ? fwTry(() => app.call("displayName"), null) : null; if (dn) st.name = String(dn); } catch (e) {}
     if (!fwBuildChrome(st, frame)) { fwlog("构建窗口失败"); fwReleaseKeep(st); return; }
     const made = fwMakeContent(st);

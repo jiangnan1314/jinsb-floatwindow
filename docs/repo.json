@@ -1,16 +1,16 @@
 {
  "name": "小窗 Pro · Floating Window",
- "description": "jinsb 注入版 iOS 独立小窗引擎：窗口外观、标题栏、按钮、手势与场景托管全部自研，不依赖内置 MilkyWay。无需越狱。",
+ "description": "jinsb 注入版 iOS 独立小窗引擎（2.1）：上下小白条控制缩放/移动/关闭，去掉标题栏，横屏游戏自动横屏，默认窗口更短；不依赖内置 MilkyWay，无需越狱。",
  "packages": [
   {
    "id": "com.johnherry.floatwindow",
    "name": "小窗 Pro",
-   "version": "2.0.1",
+   "version": "2.1.0",
    "author": "John Herry",
-   "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。窗口外观、标题栏、按钮、手势全部由本包自己绘制与实现：多任务界面长按应用卡片（0.45 秒）开窗，或主屏长按图标 → “小窗打开”；拖标题栏移动、拖右下角圆钮等比缩放、双击标题栏或点 ⤢ 放大还原、点 ✕ 关闭。窗口尺寸按屏幕比例自动计算（默认屏宽 45%，高度不超过屏高 62%），不会超出屏幕。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — does not use the built-in MilkyWay tweak. Long-press an app card in the switcher (0.45 s) or long-press a home-screen icon → “Open in Window”; drag the title bar to move, drag the bottom-right knob to resize, double-tap the bar or tap ⤢ to maximize, tap ✕ to close.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Nhấn giữ thẻ ứng dụng (0.45 giây) hoặc nhấn giữ icon → “小窗打开”; kéo thanh tiêu đề để di chuyển, kéo nút góc dưới phải để đổi kích thước, nhấn đúp để phóng to, nhấn ✕ để đóng.",
+   "description": "作者：John Herry — 自研独立 iOS 小窗（浮动窗口）引擎，运行在 jinsb 2.x 注入的 SpringBoard 里，不需要越狱，也不依赖 jinsb 内置的 MilkyWay。2.1 版改为 iOS 悬浮窗样式：去掉标题栏与应用名，改为上下两条小白条——顶部小白条上下拖等比缩放、左右拖移动窗口、双击放大/还原；底部小白条向上推关闭小窗。横屏游戏/应用会自动识别并切换横屏，以横屏比例开窗；窗口默认宽约屏宽 40%、高不超过屏高 56%。多任务界面长按卡片 0.45 秒开窗，或主屏长按图标 → “小窗打开”。\n🇬🇧 EN: Self-contained iOS floating windows for jinsb 2.x — no MilkyWay needed. iOS-PiP style: no title bar; drag the top white pill up/down to resize, left/right to move, double-tap to maximize; swipe the bottom pill up to close. Landscape-only games/apps automatically open in landscape. Default size ≈ 40% screen width, height ≤ 56% screen height.\n🇻🇳 VI: Cửa sổ nổi iOS tự viết cho jinsb 2.x, không dùng MilkyWay. Kiểu PiP: không có thanh tiêu đề; kéo thanh trắng trên lên/xuống để đổi kích thước, trái/phải để di chuyển, nhấn đúp để phóng to; vuốt thanh trắng dưới lên để đóng. Ứng dụng chỉ hỗ trợ ngang sẽ tự mở ở chế độ ngang.",
    "section": "多任务",
-   "file": "packages/com.johnherry.floatwindow-2.0.1.json",
-   "sha256": "cabb1ccf2e76428a54a9a1510511a678045d1907851bc8bbc1525ee77d41ff2e",
+   "file": "packages/com.johnherry.floatwindow-2.1.0.json",
+   "sha256": "00b87c770d368a243b65afed230bc12aebfd28fe5d28611ed4d685e08fc22a42",
    "icon": "icons/com.johnherry.floatwindow.png"
   }
  ],

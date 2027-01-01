@@ -1,4 +1,4 @@
-# 小窗 Pro（Floating Window for jinsb）2.4.1
+# 小窗 Pro（Floating Window for jinsb）2.5.0
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
 
@@ -19,8 +19,8 @@ FWWindow (UIWindow, level 950, 点击穿透)
    └─ card (clipsToBounds=NO，挂下角弧条)
       ├─ surface (圆角裁剪 + 投影)
       │   ├─ stage (铺满整窗) ── 应用场景视图 / 图层容器（等比缩放居中）
-      │   ├─ topBar    透明触摸区 64×18 + 灰色抓手条（约窗口宽 14%，贴顶 2pt）
-      │   └─ bottomBar 透明触摸区 64×18 + 灰色抓手条（约窗口宽 22%，贴底 2pt）
+      │   ├─ topBar    透明触摸区 72×20 + 灰色抓手条（约窗口宽 14%，贴顶 2pt）
+      │   └─ bottomBar 透明触摸区 72×20 + 灰色抓手条（约窗口宽 22%，贴底 2pt）
       ├─ gripL 左下角弧形白条（44×44 触摸区 + CAShapeLayer 圆弧）
       └─ gripR 右下角弧形白条（44×44 触摸区 + CAShapeLayer 圆弧）
 ```
@@ -29,7 +29,7 @@ FWWindow (UIWindow, level 950, 点击穿透)
 - 内容：优先 `existingSceneHandleForScene:` + `newSceneViewController`（键盘可用），回退 `_UISceneLayerHostContainerView`；`fwSceneMetrics` 读取场景方向并计算显示宽高与旋转角；横屏专用应用会先请求横屏再以横屏比例开窗，运行中转方向由每秒保活定时器 `fwFollowOrientation` 跟随。
 - 外观：5 套自有配色（`midnight / frost / graphite / ocean / rose`）+ 白色小白条与弧条；圆角默认 20、投影可调（阴影路径按尺寸/圆角缓存）。
 - 尺寸：`fwWindowSize` 竖屏宽 = 屏宽 × `widthRatio`（默认 0.40），横屏宽 = 屏宽 × 82%，高 = 宽 × 应用显示比例（上下限屏高 56%），最小宽 140。
-- 下角弧形把手：与窗口圆角同心、半径 `r + 6`、跨度 130°、粗 4pt、圆头、白色带阴影，随圆角实时重绘。
+- 下角短弧把手：与窗口圆角同心、半径 `r + 6`、跨度 70°（短弧贴住圆角）、粗 4pt、白色；**不触摸 3 秒自动淡出隐藏，触摸窗口（拖白条/拖把手/全屏还原/贴边还原）时淡入显示**。
 
 ## 三、手势说明
 
@@ -50,19 +50,19 @@ build/mock_v2.js                          Node vm 模拟运行时测试（143 �
 ```
 
 - 主直链：https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json
-- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.4.1/repo.json
+- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.5.0/repo.json
 - 网页源 / 介绍页：https://jiangnan1314.github.io/jinsb-floatwindow/
 - 仓库：https://github.com/jiangnan1314/jinsb-floatwindow
 
 ## 五、安装与更新
 
 1. jinsb → 源管理 → 添加/使用上述直链或网页源。
-2. 刷新源 → 找到 **小窗 Pro**（2.4.1）→ 安装。
+2. 刷新源 → 找到 **小窗 Pro**（2.5.0）→ 安装。
 3. 重新 Inject（常驻模式）。若之前装过旧版，先更新再 Inject。
 
 ## 六、验证结果（本地模拟，143 项断言全过）
 
-- 开窗：默认 157×340、居中 y=102；结构 `card>[surface, gripL, gripR]`、`surface>[stage, topBar, bottomBar]`；**stage 铺满整窗且无背景色**（没有垫色块）；内容 393×852 等比缩放居中；顶部/底部白条 64×18 触摸区贴边 2pt、灰色抓手条（顶部约 14% / 底部约 22% 窗口宽、厚 4pt、无描边带阴影）；下角弧条 44pt 触摸区、半径 26、圆心随圆角、白色描边无填充；圆角/描边/投影/断言/场景管理器登记/未调用任何 MW 类。
+- 开窗：固定比例默认 157×267、居中 y=102；结构 `card>[surface, gripL, gripR]`、`surface>[stage, topBar, bottomBar]`；**stage 铺满整窗且无背景色**（没有垫色块）；内容 393×852 等比缩放居中；顶部/底部白条 72×20 触摸区贴边 2pt、灰色抓手条（顶部约 14% / 底部约 22% 窗口宽、厚 4pt、无描边带阴影）；下角弧条 44pt 触摸区、半径 26、圆心随圆角、白色描边无填充；圆角/描边/投影/断言/场景管理器登记/未调用任何 MW 类。
 - 命中：上下白条、两个下角弧条（含圆角外侧弧段）可命中；内容区命中应用；窗口外返回 nil。
 - 顶部拖动：逐帧平滑插值、移动不改尺寸、右边缘磁吸、松手位置、拖回原位。
 - 贴边图标：左/右半隐藏位置（x=-29 / 364）、真实 `UIImageView` 图标与样式、贴边日志、露出半边可命中/隐藏半边不拦触摸、点击还原（157×340）、拖动换边、应用退出时清理（断言/场景控制器 invalidate、停保活）。
@@ -75,6 +75,6 @@ build/mock_v2.js                          Node vm 模拟运行时测试（143 �
 
 1. 应用画面铺满后，上下白条的触摸区会盖在应用自己的顶部状态栏 / 底部区域上（这是「背景颜色一致」的代价）。若某个应用底部中间有常用按钮被挡，可调小 `FW_BAR_TOUCH_W` / `FW_BAR_TOUCH_H`。
 2. 白条滑动现在只位移 4px，视觉反馈主要靠拉长和整窗淡出；若觉得反馈不够可调 `FW_BAR_TRAVEL`（3–5 之间），阈值 `FW_SWIPE_CLOSE` / `FW_SWIPE_FULL`（默认 9）与速度 `FW_SWIPE_VEL`（默认 180）。
-3. 下角弧条在真机上的绘制与命中：`FW_GRIP_GAIN`（默认 1.8）调小更细腻、调大更灵敏；`FW_GRIP_GAP`（6）、`FW_GRIP_SPAN`（130°）、`FW_GRIP_STROKE`（4）可微调位置/弧长/粗细。
+3. 下角弧条在真机上的绘制与命中：`FW_GRIP_GAIN`（默认 1.8）调小更细腻、调大更灵敏；`FW_GRIP_GAP`（6）、`FW_GRIP_SPAN`（70°）、自动隐藏秒数 `FW_GRIP_AUTOHIDE`（3）、窗口比例 `FW_WIN_ASPECT`（1.7）/`FW_WIN_ASPECT_LAND`（1.9）、`FW_GRIP_STROKE`（4）可微调位置/弧长/粗细。
 4. 灵敏度若在真机上手势识别器自身还有约 10pt 起判，可在 `fwOnBottomPan` 里改用 `translationInView` 的绝对值配合更小阈值，或降低 `FW_SWIPE_CLOSE`。
 5. 贴边图标目前是 58pt 方形、半隐藏；若系统版本取不到真实图标会回退为应用名首字圆角方块。

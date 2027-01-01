@@ -1,4 +1,18 @@
-# 小窗 Pro（Floating Window for jinsb）2.7.0
+# 小窗 Pro（Floating Window for jinsb）2.8.0
+
+独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
+
+## 〇、2.8 手势与窗口模型重构
+
+| 需求 | 2.8 的做法 |
+|---|---|
+| 上下小白条距小窗边缘 8px，不需要动画 | `FW_BAR_INSET = 8`，`fwPillFrame` 可见抓手也距边 8px；取消小白条拖动缓动、松手惯性、白条限幅/拉伸/回弹、小图标缩放入场与恢复动画——**即时到位**；仅保留用户明确要求的关闭方向性滑出动画（CADisplayLink 满帧驱动）。 |
+| 下小白条按住往上拖 → 关闭小窗 | `fwOnBottomPan` state2：`rawY <= -7` 立即 `fwCloseWinAnimated(st, "up")`；下滑不再有白条动画、不再全屏。 |
+| 上小白条按住往屏幕边缘拖 → 变成一半在屏外的贴边图标 | `fwOnTopPan` state2：拖向非角落的屏幕左/右/上/下边缘（`FW_EDGE_SNAP=12`）立即 `fwMini`，图标 58×58 贴死屏幕边、`FW_MINI_VISIBLE=0.5` 一半在屏外；点击图标直接还原（无动画）。 |
+| 小窗悬挂时软件内禁止触摸 | `stage` 与 `content` 的 `userInteractionEnabled = false`；全屏展开时恢复 `true`，还原小窗后再次关闭。 |
+| 小窗靠近四角时往上/下推直接关闭 | `fwFrameNearCorner`（距横边与纵边均 ≤48pt）：拖进角落只停靠（不 mini），从角落往上/下推（≥7px）→ `fwCloseWinAnimated(st, "up"/"down")`。 |
+| 往哪个方向滑关闭就往哪个方向滑出屏幕外消失 | `fwCloseWinAnimated(st, dir)`：按 `up/down/left/right` 把窗口帧移到屏幕外（如 up → y = -H-12，down → y = scH+12），0.36s 缓动滑出 + 同步淡出后清理。 |
+| 打开大小按 PullOver-X 思路、直接获取自然 scene | `fwWindowSize(m, sc)` 不再用写死比例：读取自然 scene 的 `settings.frame`（`fwSceneMetrics`），按 `dispW/dispH` 计算窗口高宽 → 默认 **157×340**（横屏 **322×149**），内容 `Math.min` 等比缩放完整显示、几乎铺满无色块边。 |
 
 独立的 iOS 悬浮小窗引擎，运行在 jinsb 2.x 注入的 SpringBoard 里；**不需要越狱**，也**不依赖 jinsb 内置的 MilkyWay**（不调用任何 `MW*` 类，脚本可独立工作）。
 
@@ -60,7 +74,7 @@ FWWindow (UIWindow, level 950, 点击穿透)
 - 外观：5 套自有配色（`midnight / frost / graphite / ocean / rose`）+ 白色小白条与弧条；圆角默认 20、投影可调（阴影路径按尺寸/圆角缓存）。
 - 尺寸：`fwWindowSize` 竖屏宽 = 屏宽 × `widthRatio`（默认 0.40），横屏宽 = 屏宽 × 82%，高 = 宽 × 应用显示比例（上下限屏高 56%），最小宽 140。
 - 下角短弧把手：与窗口圆角同心、半径 `r + 6`、跨度 70°（短弧贴住圆角）、粗 4pt、白色；**不触摸 3 秒自动淡出隐藏（只藏弧线图层、触摸视图保持响应），重新触碰下角立即淡入显示并可继续缩放**。
-- 关闭动画：上推关闭 = 白条再上移 4px + **整窗由外向里缩小到消失**（shrink 0.46s 弹簧 + 淡出 0.5s）。
+- 关闭动画：**方向性滑出**（`fwCloseWinAnimated(st, dir)`，按 up/down/left/right 将整窗滑出屏幕外 + 淡出，0.36s）；小白条本身无缓动/拉伸/回弹动画。
 - 动画引擎：`fwAnimStart` 优先创建 **CADisplayLink**（目标 FWTarget、`fwDisplayTick:`，mainRunLoop + NSRunLoopCommonModes），`setPreferredFrameRateRange: [max,max,max]`（`UIScreen maximumFramesPerSecond`，如 ProMotion 120）；`fwAnimTick(dt)` 按真实帧间隔推进；空闲自动暂停；不可用时回退 `every(0.016)`。
 
 ## 三、手势说明
@@ -78,21 +92,23 @@ source/tweaks/FloatingWindow/package.json 包信息 / 12 项偏好
 source/source.json                        源信息
 docs/                                     GitHub Pages（index.html / repo.json / 图标 / 分包 JSON）
 repo.json                                 make_source.py --inline 生成的单文件源
-build/mock_v2.js                          Node vm 模拟运行时测试（160 项断言）
+build/mock_v2.js                          Node vm 模拟运行时测试（151 项断言）
 ```
 
 - 主直链：https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json
-- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.7.0/repo.json
+- 备用直链（jsDelivr，版本标签）：https://cdn.jsdelivr.net/gh/jiangnan1314/jinsb-floatwindow@v2.8.0/repo.json
 - 网页源 / 介绍页：https://jiangnan1314.github.io/jinsb-floatwindow/
 - 仓库：https://github.com/jiangnan1314/jinsb-floatwindow
 
 ## 五、安装与更新
 
 1. jinsb → 源管理 → 添加/使用上述直链或网页源。
-2. 刷新源 → 找到 **小窗 Pro**（2.7.0）→ 安装。
+2. 刷新源 → 找到 **小窗 Pro**（2.8.0）→ 安装。
 3. 重新 Inject（常驻模式）。若之前装过旧版，先更新再 Inject。
 
-## 六、验证结果（本地模拟，160 项断言全过）
+## 六、验证结果（本地模拟，151 项断言全过）
+
+- 2.8 新增/重写：自然 scene 比例窗口 157×340（横屏 322×149）；小白条离边 8px、无动画；上白条拖向边缘即刻变贴边一半图标、下白条上推即关闭；小窗内禁触、全屏恢复触摸；角落停靠 + 上下推方向滑出关闭；方向性关闭动画。
 
 - 2.7 新增：窗口 157×330（比例 2.1）下内容等比缩放完整显示且宽仅差 2.4px；小白条 inset 7；**慢速拖到边缘松手只停靠不 mini、快甩（vx>320）才缩成贴边图标**；关闭动画整窗 shrink 缩小 + 淡出；横屏 322×161。
 

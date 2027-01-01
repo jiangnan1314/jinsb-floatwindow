@@ -3,7 +3,7 @@
 //  运行在 jinsb 的常驻脚本运行时里（SpringBoard 进程）。
 //  窗口、外观、手势、场景托管全部由本脚本实现，不引用任何 MW* 类。
 // ============================================================================
-const FW_VERSION = "2.7.0";
+const FW_VERSION = "2.8.0";
 const FW_MIN_W = 140;                // 窗口最小宽度
 const FW_PILL_TOP_R = 0.14;          // 顶部小白条可见宽度占窗口宽的比例（参考样式）
 const FW_PILL_BOT_R = 0.22;          // 底部小白条可见宽度比例（比顶部略长）
@@ -14,11 +14,12 @@ const FW_PILL_BOT_MAX = 46;
 const FW_PILL_H = 4;                 // 小白条厚度
 const FW_BAR_TOUCH_W = 72;           // 小白条触摸区宽度（更大更好按）
 const FW_BAR_TOUCH_H = 20;           // 小白条触摸区高度（恢复灵敏触摸）
-const FW_BAR_INSET = 7;              // 小白条距窗口边缘 7px（太贴边会不灵敏）
+const FW_BAR_INSET = 8;              // 上下小白条距小窗边缘 8px
 const FW_BAR_TRAVEL = 4;             // 滑动时小白条最多位移 4px（3-5px 之间，不跟着手指跑）
-const FW_SWIPE_CLOSE = 7;            // 底部小白条上推关闭阈值（更灵敏）
-const FW_SWIPE_FULL = 7;             // 底部小白条下滑全屏阈值（更灵敏）
-const FW_SWIPE_VEL = 140;            // 轻甩即可触发关闭/全屏的速度阈值（更灵敏）
+const FW_SWIPE_CLOSE = 7;            // 上推关闭阈值（更灵敏）
+const FW_SWIPE_FULL = 7;             // 预留
+const FW_SWIPE_VEL = 140;            // 轻甩速度阈值
+const FW_CORNER_DOCK = 48;           // 窗口贴近屏幕角落的判定距离（角落上下推直接关闭）
 const FW_GRIP_TOUCH = 44;            // 下角弧形白条触摸区边长
 const FW_GRIP_GAIN = 1.8;            // 下角拖动放大系数（手指移动一点就能明显缩放）
 const FW_GRIP_GAP = 6;               // 下角弧形白条距圆角边缘的间隙
@@ -29,8 +30,8 @@ const FW_EDGE_SNAP = 12;             // 拖到距左右边缘多少时磁吸
 const FW_MINI_SIZE = 58;             // 贴边小图标尺寸
 const FW_MINI_VISIBLE = 0.5;         // 贴边时只露出图标的多少（一半藏在屏幕外）
 const FW_STAGE_PAD = 0;              // 应用画面铺满整窗，上下不再垫色块，白条直接浮在应用画面上
-const FW_WIN_ASPECT = 2.1;           // 竖屏窗口高/宽固定比例：接近手机屏比例，软件等比缩放后铺满且界面完整（缩小 dpi 显示）
-const FW_WIN_ASPECT_LAND = 2.0;      // 横屏窗口宽/高固定比例
+const FW_WIN_ASPECT = 2.1;           // 取不到自然 scene 尺寸时的回退竖屏比例
+const FW_WIN_ASPECT_LAND = 2.0;      // 横屏回退比例
 const FW_SHORTCUT_TYPE = "com.johnherry.floatwindow.open";
 const FW_MW_SHORTCUT_TYPE = "com.milkyway.reborn.openwindow";
 
@@ -552,10 +553,10 @@ function fwMakeArcLayer() {
   fwTry(() => sh.call("setShadowColor:", fwK("UIColor").call("blackColor").call("CGColor")));
   return sh;
 }
-// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），离窗口边缘约 4px（太贴边不好按）
+// 小白条可见框：宽度按窗口宽的比例（顶部短、底部略长），可见抓手距窗口边缘 8px（与触摸区 inset 一致）
 function fwPillFrame(W, top) {
   const w = fwClamp(Math.round(W * (top ? FW_PILL_TOP_R : FW_PILL_BOT_R)), top ? FW_PILL_TOP_MIN : FW_PILL_BOT_MIN, top ? FW_PILL_TOP_MAX : FW_PILL_BOT_MAX);
-  return [(FW_BAR_TOUCH_W - w) / 2, top ? 1 : FW_BAR_TOUCH_H - FW_PILL_H - 1, w, FW_PILL_H];
+  return [(FW_BAR_TOUCH_W - w) / 2, top ? 0 : FW_BAR_TOUCH_H - FW_PILL_H, w, FW_PILL_H];
 }
 function fwBuildChrome(st, frame) {
   const W = frame[2], H = frame[3];
@@ -571,7 +572,9 @@ function fwBuildChrome(st, frame) {
   // 应用画面铺满整窗：上下不再垫色块，顶/底露出的就是应用自己的状态栏 / 底部安全区颜色
   const stage = fwNewView([0, pad, W, Math.max(1, H - pad * 2)]);
   fwTry(() => stage.call("setClipsToBounds:", true));
-  // 上下小白条：透明触摸区 72x14 紧贴窗口上下边缘，里面一条灰色圆角抓手只露 4pt，尽量少盖住应用内容
+  // 小窗状态下软件内禁止触摸：只有白条/角落把手/贴边图标响应手势
+  fwTry(() => stage.call("setUserInteractionEnabled:", false));
+  // 上下小白条：透明触摸区 72x20，距小窗上下边缘 8px，里面一条灰色圆角抓手
   const topBar = fwNewView([(W - FW_BAR_TOUCH_W) / 2, FW_BAR_INSET, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]);
   fwTry(() => topBar.call("setBackgroundColor:", fwColor([0, 0, 0, 0])));
   const topPill = fwNewView(fwPillFrame(W, true));
@@ -1043,8 +1046,10 @@ function fwWindowSize(m, sc) {
   let ratio = Number(fwPref("widthRatio", 0.40)); if (!(ratio >= 0.25 && ratio <= 0.9)) ratio = 0.40;
   let cw = m.landscape ? Math.round(W * 0.82) : Math.round(W * ratio);
   cw = fwClamp(cw, FW_MIN_W, Math.max(FW_MIN_W, W - 16));
-  // 窗口高度按固定比例（竖屏 1.7、横屏 1/1.9），不再跟随屏幕比例，避免又细又长
-  let ch = m.landscape ? Math.round(cw / FW_WIN_ASPECT_LAND) : Math.round(cw * FW_WIN_ASPECT);
+  // PullOver-X 思路：窗口几何取自自然 scene 画布比例（settings.frame），自然铺满、完整显示、不裁切
+  let nat = (m.landscape ? (m.dispW || 0) / Math.max(1, m.dispH) : (m.dispH || 0) / Math.max(1, m.dispW));
+  if (!(nat >= 0.5 && nat <= 4)) nat = m.landscape ? 1 / FW_WIN_ASPECT_LAND : FW_WIN_ASPECT;
+  let ch = m.landscape ? Math.round(cw / nat) : Math.round(cw * nat);
   ch = fwClamp(ch, 110, Math.max(110, H - 12));
   return [cw, ch];
 }
@@ -1131,6 +1136,9 @@ function fwToggleMax(st) {
   if (st.surface) fwTry(() => st.surface.call("setAlpha:", 1));
   if (st.bottomPill) fwTry(() => st.bottomPill.call("setTransform:", [1, 0, 0, 1, 0, 0]));
   fwApplyStyle(st);
+  // 小窗内禁止触摸应用，全屏展开时恢复应用可交互
+  fwTry(() => st.stage.call("setUserInteractionEnabled:", !!st.maxed));
+  fwTry(() => st.content && st.content.call("setUserInteractionEnabled:", !!st.maxed));
   fwLayoutWin(st);
   fwAnimTo(st, "win", target, 0.48, 4);
   fwlog(st.maxed ? "全屏展开:" : "全屏还原:", st.bid, Math.round(target[2]) + "x" + Math.round(target[3]));
@@ -1171,7 +1179,18 @@ function fwGripAutoTick() {
     });
   }
 }
-// 顶部小白条：按住拖动 = 移动窗口（平滑跟手 + 松手惯性）；拖到左右边缘松手 = 自动缩成小图标贴边
+// 某个 frame 是否贴近屏幕四角（任一横向边 + 任一纵向边都在 FW_CORNER_DOCK 内）
+function fwFrameNearCorner(f, sc) {
+  if (!f) return false;
+  const nearX = f[0] <= FW_CORNER_DOCK || (f[0] + f[2]) >= sc[0] - FW_CORNER_DOCK;
+  const nearY = f[1] <= FW_CORNER_DOCK || (f[1] + f[3]) >= sc[1] - FW_CORNER_DOCK;
+  return nearX && nearY;
+}
+function fwNearCorner(st, sc) {
+  return fwFrameNearCorner(fwTry(() => st.win.call("frame"), null), sc);
+}
+// 顶部小白条：按住拖动（无动画、实时跟手）；拖向屏幕任一边缘 → 贴边一半在屏外的小图标；
+// 窗口处于角落时上下推 → 按推动方向关闭小窗
 function fwOnTopPan(g) {
   const st = fwWinByView(fwTry(() => g.call("view"), null), "topBar"); if (!st) return;
   const state = Number(fwTry(() => g.call("state"), 0));
@@ -1180,7 +1199,7 @@ function fwOnTopPan(g) {
     const f = fwTry(() => st.win.call("frame"), null); if (!f) return;
     if (st.maxed || st.mini) { st.tDrag = null; return; }
     const loc = fwTry(() => g.call("locationInView:", fwRoot), [0, 0]) || [0, 0];
-    st.tDrag = { f: [f[0], f[1], f[2], f[3]], loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], last: [f[0], f[1], f[2], f[3]], edge: "", moved: false };
+    st.tDrag = { f: [f[0], f[1], f[2], f[3]], loc: [Number(loc[0]) || 0, Number(loc[1]) || 0], last: [f[0], f[1], f[2], f[3]], moved: false };
     fwBringToFront(st);
     fwShowGrips(st);
     fwAnimCancel(st, "win");
@@ -1194,33 +1213,33 @@ function fwOnTopPan(g) {
     if (!d.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     d.moved = true;
     const maxX = Math.max(0, sc[0] - d.f[2]), maxY = Math.max(0, sc[1] - d.f[3]);
-    let nx = fwClamp(d.f[0] + dx, 0, maxX), ny = fwClamp(d.f[1] + dy, 0, maxY);
-    let edge = "";
-    if (nx <= FW_EDGE_SNAP) { nx = 0; edge = "L"; }
-    else if (nx >= maxX - FW_EDGE_SNAP) { nx = maxX; edge = "R"; }
-    d.edge = edge;
+    const nx = fwClamp(d.f[0] + dx, 0, maxX), ny = fwClamp(d.f[1] + dy, 0, maxY);
     d.last = [Math.round(nx), Math.round(ny), d.f[2], d.f[3]];
-    fwAnimTo(st, "win", d.last, 0.12, 2);
+    const nearCornerNow = fwFrameNearCorner(d.last, sc);
+    const wasNearCorner = fwFrameNearCorner(d.f, sc);
+    // 已在角落的窗口，往上/下推直接关闭（方向性滑出）；刚拖进角落只停靠、不关闭也不缩图标
+    if (nearCornerNow && wasNearCorner && Math.abs(dy) >= FW_SWIPE_CLOSE) {
+      st.tDrag = null;
+      fwCloseWinAnimated(st, dy < 0 ? "up" : "down");
+      return;
+    }
+    if (nearCornerNow) {
+      fwTry(() => st.win.call("setFrame:", d.last));
+      return;
+    }
+    // 拖向非角落的屏幕边缘 → 立即缩成贴边一半在屏外的小图标（无动画），还原时回到本次拖动起点
+    if (nx <= FW_EDGE_SNAP || nx >= maxX - FW_EDGE_SNAP || ny <= FW_EDGE_SNAP || ny >= maxY - FW_EDGE_SNAP) {
+      const side = nx <= FW_EDGE_SNAP ? "L" : nx >= maxX - FW_EDGE_SNAP ? "R" : ((nx + d.f[2] / 2) < sc[0] / 2 ? "L" : "R");
+      fwTry(() => st.win.call("setFrame:", d.last));
+      st.tDrag = null;
+      fwMini(st, side, d.f);
+      return;
+    }
+    fwTry(() => st.win.call("setFrame:", d.last));
     return;
   }
   if (state === 3 || state === 4) {
-    const d = st.tDrag; if (!d) return;
-    st.tDrag = null;
-    if (!d.moved) return;
-    let vx = 0, vy = 0;
-    try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) { vx = Number(v[0]) || 0; vy = Number(v[1]) || 0; } } catch (e) {}
-    if (state === 4) { fwAnimTo(st, "win", d.last, 0.24, 2); return; }
-    // 只有「快速甩向屏幕边缘」才缩成贴边小图标；慢速拖到边缘松手只是停靠，不 mini
-    const flickL = vx < -320, flickR = vx > 320;
-    if (d.edge === "L" && flickL) { fwMini(st, "L"); return; }
-    if (d.edge === "R" && flickR) { fwMini(st, "R"); return; }
-    const maxX = Math.max(0, sc[0] - d.f[2]), maxY = Math.max(0, sc[1] - d.f[3]);
-    const tx = fwClamp(d.last[0] + vx * 0.12, 0, maxX);
-    const ty = fwClamp(d.last[1] + vy * 0.12, 0, maxY);
-    if (tx <= 0.5 && flickL) { fwMini(st, "L"); return; }
-    else if (tx >= maxX - 0.5 && flickR) { fwMini(st, "R"); return; }
-    const fast = Math.abs(vx) > 320 || Math.abs(vy) > 320;
-    fwAnimTo(st, "win", [Math.round(tx), Math.round(ty), d.f[2], d.f[3]], fast ? 0.62 : 0.52, fast ? 3 : 4);
+    st.tDrag = null;   // 小白条不做松手动画
   }
 }
 // 左右下角小白条：拖动按比例调整大小（右下角锚定左上，左下角锚定右上）
@@ -1270,78 +1289,45 @@ function fwOnGripPan(g) {
   if (state === 3 || state === 4) st.gDrag = null;
 }
 // 底部小白条：向上推 = 关闭小窗；向下滑 = 全屏 / 还原
-// 白条不跟手大幅移动：无论滑多远，白条最多只位移 FW_BAR_TRAVEL(4px) 并轻微拉长，看着更有弹性
+// 底部小白条：按住往上拖 → 关闭小窗（向上滑出屏幕外，无白条动画）；
+// 窗口贴近角落时往上/下推 → 按推动方向关闭
 function fwOnBottomPan(g) {
   const st = fwWinByView(fwTry(() => g.call("view"), null), "bottomBar"); if (!st) return;
   const state = Number(fwTry(() => g.call("state"), 0));
-  const baseFrame = () => {
-    const f = fwTry(() => st.win.call("frame"), [0, 0, 0, 0]) || [0, 0, 0, 0];
-    const H = Number(f[3]) || 0;
-    return [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
-  };
-  const stretch = (p) => [1 + fwClamp(p, 0, 1) * 0.18, 0, 0, 1, 0, 0];
   if (state === 1) {
-    st.bDrag = true; st.bBase = baseFrame(); st.bRaw = 0; st.bDir = "";
-    fwShowGrips(st);
-    fwAnimCancel(st, "bar"); fwAnimCancel(st, "fade"); fwAnimCancel(st, "pill");
+    st.bDrag = true; st.bRaw = 0;
     return;
   }
   if (state === 2) {
-    if (!st.bDrag) return;
+    if (!st.bDrag || st.maxed || st.mini) return;
     const t = fwTry(() => g.call("translationInView:", fwRoot), [0, 0]) || [0, 0];
     const rawY = Number(t[1] || 0);
-    const b = st.bBase || baseFrame();
     st.bRaw = rawY;
-    const prog = Math.min(1, Math.abs(rawY) / 26);
-    if (rawY < 0) {
-      st.bDir = "up";
-      const ty = -Math.min(FW_BAR_TRAVEL, -rawY);
-      fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
-      fwTry(() => st.surface.call("setAlpha:", 1 - prog * 0.06));
-      fwTry(() => st.bottomPill.call("setTransform:", stretch(prog)));
-    } else {
-      st.bDir = "down";
-      const ty = Math.min(FW_BAR_TRAVEL, rawY);
-      fwTry(() => st.bottomBar.call("setFrame:", [b[0], b[1] + ty, b[2], b[3]]));
-      fwTry(() => st.surface.call("setAlpha:", 1));
-      fwTry(() => st.bottomPill.call("setTransform:", stretch(prog)));
+    const sc = fwScreen();
+    // 角落状态下往上/下推直接关闭
+    if (fwNearCorner(st, sc) && Math.abs(rawY) >= FW_SWIPE_CLOSE) {
+      st.bDrag = false;
+      fwCloseWinAnimated(st, rawY < 0 ? "up" : "down");
+      return;
+    }
+    // 按住往上拖动 → 关闭小窗
+    if (rawY <= -FW_SWIPE_CLOSE) {
+      st.bDrag = false;
+      fwCloseWinAnimated(st, "up");
+      return;
     }
     return;
   }
   if (state === 3 || state === 4) {
-    if (!st.bDrag) return;
-    st.bDrag = false;
-    const b = st.bBase || baseFrame();
-    const raw = st.bRaw || 0, dir = st.bDir || (raw < 0 ? "up" : "down");
-    let vy = 0;
-    try { const v = g.call("velocityInView:", fwRoot); if (v && v.length >= 2) vy = Number(v[1]) || 0; } catch (e) {}
-    st.bRaw = 0; st.bDir = "";
-    if (state !== 3) {
-      // 手势被取消：柔和回弹
-      fwAnimTo(st, "bar", b, 0.55, 5);
-      fwAnimTo(st, "fade", [1, 0, 0, 0], 0.32, 2);
-      fwAnimTo(st, "pill", [1, 0, 0, 0], 0.55, 5);
-      return;
-    }
-    if (dir === "up" && (raw <= -FW_SWIPE_CLOSE || vy <= -FW_SWIPE_VEL)) { fwCloseWinAnimated(st); return; }
-    if (dir === "down" && (raw >= FW_SWIPE_FULL || vy >= FW_SWIPE_VEL)) {
-      fwAnimCancel(st, "bar"); fwAnimCancel(st, "fade"); fwAnimCancel(st, "pill");
-      if (st.surface) fwTry(() => st.surface.call("setAlpha:", 1));
-      if (st.bottomPill) fwTry(() => st.bottomPill.call("setTransform:", [1, 0, 0, 1, 0, 0]));
-      fwToggleMax(st); return;
-    }
-    // 没到位：白条带着弹簧感滑回原位（先快后慢、轻微回弹）
-    fwAnimTo(st, "bar", b, 0.60, 5);
-    fwAnimTo(st, "fade", [1, 0, 0, 0], 0.34, 2);
-    fwAnimTo(st, "pill", [1, 0, 0, 0], 0.58, 5);
+    st.bDrag = false;   // 小白条不做松手动画
   }
 }
 // 贴边小图标：松手靠边时把窗口收成应用图标，只露一半在屏幕内、另一半藏在屏幕外
-function fwMini(st, side) {
+function fwMini(st, side, restoreFrame) {
   if (!st || !st.win || st.mini || !fwEnabled()) return;
   const sc = fwScreen(), ins = fwSafeInsets();
   const f = fwTry(() => st.win.call("frame"), [0, 0, FW_MINI_SIZE, FW_MINI_SIZE]) || [0, 0, FW_MINI_SIZE, FW_MINI_SIZE];
-  st.restore = [f[0], f[1], f[2], f[3]];
+  st.restore = restoreFrame ? restoreFrame.slice() : [f[0], f[1], f[2], f[3]];
   const mv = fwEnsureMini(st); if (!mv) return;
   const S = FW_MINI_SIZE, half = Math.round(S * FW_MINI_VISIBLE);
   const ix = side === "R" ? sc[0] - half : -half;
@@ -1352,10 +1338,10 @@ function fwMini(st, side) {
   if (fwRoot) fwTry(() => fwRoot.call("addSubview:", mv));
   fwTry(() => mv.call("setAlpha:", 1));
   fwTry(() => mv.call("setHidden:", false));
-  fwTry(() => mv.call("setFrame:", [f[0], f[1], f[2], f[3]]));
+  fwTry(() => mv.call("setFrame:", target));
+  st.miniFrame = target.slice();
   fwTry(() => st.win.call("setHidden:", true));
   fwStyleMini(st);
-  fwAnimTo(st, "mini", target, 0.44, 4, () => { st.miniFrame = target.slice(); });
   fwlog("贴边小图标:", st.bid, side === "R" ? "右" : "左", ix + "," + iy);
 }
 // 点小图标 / 再点：还原成原来的小窗
@@ -1368,21 +1354,19 @@ function fwMiniRestore(st) {
     const sz = fwWindowSize(st.metrics || fwSceneMetrics(st.scene), sc);
     target = [Math.round((sc[0] - sz[0]) / 2), 102, sz[0], sz[1]];
   }
-  // 从贴边半隐藏的位置连续展开，避免起点突然变宽跳一下
-  const half = Math.round(S * FW_MINI_VISIBLE);
-  const startX = st.miniSide === "R" ? sc[0] - half : -half;
-  const start = [startX, Number(cur[1]) || 0, S, S];
+  // 无动画：直接恢复原窗口大小位置
   st.mini = false; st.miniSide = ""; st.restore = null;
   if (mv) { fwTry(() => mv.call("setHidden:", true)); fwTry(() => mv.call("removeFromSuperview")); }
-  fwAnimCancel(st, "mini");
+  fwAnimCancel(st, "mini"); fwAnimCancel(st, "win");
   fwTry(() => st.win.call("setHidden:", false));
-  fwTry(() => st.win.call("setFrame:", start));
+  fwTry(() => st.win.call("setFrame:", target));
   fwTry(() => st.surface.call("setAlpha:", 1));
   fwBringToFront(st);
   fwApplyStyle(st);
+  fwTry(() => st.stage.call("setUserInteractionEnabled:", false));
+  fwTry(() => st.content && st.content.call("setUserInteractionEnabled:", false));
   fwLayoutWin(st);
   fwShowGrips(st);
-  fwAnimTo(st, "win", target, 0.42, 4);
   fwlog("恢复小窗:", st.bid, target[2] + "x" + target[3]);
 }
 // 贴边小图标：拖动换边，点击还原
@@ -1418,7 +1402,7 @@ function fwOnMiniPan(g) {
     const side = (d.last[0] + S / 2) >= sc[0] / 2 ? "R" : "L";
     const ix = side === "R" ? sc[0] - half : -half;
     st.miniSide = side;
-    fwAnimTo(st, "mini", [ix, Math.round(d.last[1]), S, S], 0.34, 4);
+    fwTry(() => st.miniView.call("setFrame:", [ix, Math.round(d.last[1]), S, S]));
   }
 }
 // 托管期间应用自己转了方向（如游戏加载完切横屏）：同步窗口比例与内容旋转
@@ -1451,18 +1435,23 @@ function fwReleaseKeep(st) {
   if (st.bid && !fwFindWin(st.bid)) fwKeepBidDel(st.bid);
   if (st.sid) fwKeepSidDel(st.sid);
 }
-function fwCloseWinAnimated(st) {
+// 关闭动画：往哪个方向滑动关闭，整窗就往哪个方向的屏幕外滑出消失
+function fwCloseWinAnimated(st, dir) {
   if (!st || st._closing) return;
   st._closing = true;
   st.gripsShown = false; st.gripHideLeft = 0;
-  fwAnimCancel(st, "win"); fwAnimCancel(st, "bar"); fwAnimCancel(st, "pill"); fwAnimCancel(st, "grip");
+  fwAnimCancel(st, "win"); fwAnimCancel(st, "bar"); fwAnimCancel(st, "pill"); fwAnimCancel(st, "grip"); fwAnimCancel(st, "shrink");
+  const sc = fwScreen();
   const f = fwTry(() => st.win.call("frame"), [0, 0, 0, 0]) || [0, 0, 0, 0];
-  const H = Number(f[3]) || 0;
-  const b = fwTry(() => st.bottomBar.call("frame"), [(f[2] - FW_BAR_TOUCH_W) / 2, H - FW_BAR_INSET - FW_BAR_TOUCH_H, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H]) || [0, 0, FW_BAR_TOUCH_W, FW_BAR_TOUCH_H];
-  // 关闭动画：整窗由外向里缩小到消失（中心不动），同时放慢淡出
-  fwAnimTo(st, "bar", [b[0], b[1] - FW_BAR_TRAVEL, b[2], b[3]], 0.38, 2);
-  fwAnimTo(st, "shrink", [0, 0, 0, 0], 0.46, 4);
-  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.5, 2, () => fwCloseWin(st));
+  const d = dir || "up";
+  const to = [f[0], f[1], f[2], f[3]];
+  if (d === "up") to[1] = -f[3] - 12;
+  else if (d === "down") to[1] = sc[1] + 12;
+  else if (d === "left") to[0] = -f[2] - 12;
+  else if (d === "right") to[0] = sc[0] + 12;
+  fwlog("方向关闭:", st.bid, d);
+  fwAnimTo(st, "win", to, 0.36, 2, () => fwCloseWin(st));
+  fwAnimTo(st, "fade", [0, 0, 0, 0], 0.36, 2);
 }
 function fwCloseWin(st) {
   if (!st) return;
@@ -1566,6 +1555,7 @@ function fwCreateWin(bid, scene, sid) {
     const made = fwMakeContent(st);
     if (!made) { fwlog("无法创建内容视图:", bid); fwTry(() => st.win.call("removeFromSuperview")); fwReleaseKeep(st); return; }
     st.mode = made.mode; st.content = made.content; st.controller = made.controller || null; st.sceneHandle = made.handle || null; st.mgr = made.mgr || null;
+    fwTry(() => st.content.call("setUserInteractionEnabled:", false));
     fwTry(() => st.stage.call("addSubview:", st.content));
     if (st.mode === "container") fwRefreshLayers(st);
     if (!fwRoot || !fwTry(() => { fwRoot.call("addSubview:", st.win); return true; }, false)) { fwlog("加入根视图失败"); fwReleaseKeep(st); return; }

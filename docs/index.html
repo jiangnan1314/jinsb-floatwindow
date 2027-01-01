@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>小窗 Pro · jinsb 源</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #ffffff; --text: #161a22; --muted: #5d6675;
+    --line: #e3e8f0; --accent: #1f5fd6; --accent-2: #0e8f6e; --code-bg: #eef2f8; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 32px rgba(16,24,40,.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f17; --card: #121926; --text: #e8edf5; --muted: #93a0b4;
+      --line: #1f2a3b; --accent: #6ea8ff; --accent-2: #46d3a8; --code-bg: #0f1724; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    background-image: radial-gradient(1000px 460px at 12% -8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+                      radial-gradient(900px 420px at 96% 4%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 60%);
+    background-repeat: no-repeat;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 20px 64px; }
+  header { display: flex; gap: 18px; align-items: center; margin-bottom: 30px; }
+  header img { width: 74px; height: 74px; border-radius: 18px; box-shadow: var(--shadow); flex: none; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0; font-size: 14px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--card) 70%, transparent); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .card h2 .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; margin-right: 8px; vertical-align: 1px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px 30px; }
+  .url { display: flex; gap: 8px; align-items: stretch; }
+  .url code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); }
+  button.copy { flex: none; border: 1px solid transparent; border-radius: 10px; padding: 0 14px; font: 600 13px/1 inherit; color: #fff; background: var(--accent); cursor: pointer; transition: transform .08s, opacity .15s; }
+  button.copy:active { transform: scale(.97); }
+  button.copy.done { background: var(--accent-2); }
+  button.copy.ghost { background: transparent; color: var(--accent); border-color: var(--line); }
+  ol { margin: 0; padding-left: 22px; }
+  ol li { margin: 6px 0; }
+  ol li::marker { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 600; background: transparent; }
+  .btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 4px; }
+  .meta div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--code-bg) 55%, transparent); }
+  .meta dt { color: var(--muted); font-size: 12px; margin: 0; }
+  .meta dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+  .kbd { background: var(--code-bg); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font-size: 12.5px; }
+  footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 26px; }
+  @media (max-width: 560px) {
+    .wrap { padding: 26px 14px 44px; }
+    header { gap: 14px; } header img { width: 58px; height: 58px; border-radius: 14px; }
+    h1 { font-size: 21px; }
+    .url { flex-direction: column; } button.copy { padding: 11px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon.png" alt="小窗 Pro 图标">
+    <div>
+      <h1>小窗 Pro · Floating Window</h1>
+      <p class="sub">jinsb 注入版 iOS 小窗（浮动窗口），由脚本守护 MilkyWay 引擎并附带 15 套窗口外观主题。</p>
+      <div class="badges">
+        <span class="badge">iOS 27.0–27.2</span>
+        <span class="badge">jinsb 2.x</span>
+        <span class="badge">无需越狱</span>
+        <span class="badge">版本 1.0.0</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2><span class="n">1</span>方式一 · 单文件源（最推荐）</h2>
+    <p class="hint">一个 JSON 就含全部脚本与图标。复制下面的直链，在 jinsb 里添加即可。</p>
+    <div class="url">
+      <code id="u1">https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json</code>
+      <button class="copy" data-copy="u1">复制</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">2</span>方式二 · Pages 网页源</h2>
+    <p class="hint">标准多文件源（repo.json + packages + icons），添加站点根地址即可。</p>
+    <div class="url">
+      <code id="u2">https://jiangnan1314.github.io/jinsb-floatwindow/</code>
+      <button class="copy" data-copy="u2">复制</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="n">3</span>在 jinsb 中安装</h2>
+    <ol>
+      <li>jinsb → <b>Sources</b> 标签 → 右上角 <span class="kbd">+</span> → 粘贴上面任一地址。</li>
+      <li>刷新源，找到 <b>小窗 Pro</b> → 安装。</li>
+      <li>确认 <b>Tweaks</b> 页里 <b>MilkyWay</b> 已开启（jinsb 内置、默认开启）→ 点一次 <b>Inject</b>。</li>
+      <li>打开应用 → 上滑进多任务 → <b>长按应用卡片</b>，该应用进入可拖动小窗；或主屏长按图标 → <b>Open in Window</b>。</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>包信息</h2>
+    <div class="meta">
+      <div><dt>标识符</dt><dd>com.johnherry.floatwindow</dd></div>
+      <div><dt>版本 / 体积</dt><dd>1.0.0 · 64 KB</dd></div>
+      <div><dt>设置项</dt><dd>18 项（主题 / 玻璃 / 标题栏 / 动画…）</dd></div>
+      <div><dt>内置主题</dt><dd>15 套 + 自定义</dd></div>
+    </div>
+    <div class="row">
+      <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow">GitHub 仓库</a>
+      <a class="btn" href="https://github.com/jiangnan1314/jinsb-floatwindow/blob/main/README.md">说明文档</a>
+      <a class="btn" href="repo.json">repo.json（内联源）</a>
+      <a class="btn" href="packages/com.johnherry.floatwindow-1.0.0.json">分包 JSON</a>
+    </div>
+  </section>
+
+  <footer>小窗 Pro 1.0.0 · 基于 jinsb 内置 MilkyWay 引擎与 MilkyWayPro 主题层整合</footer>
+</div>
+<script>
+  document.querySelectorAll('button.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.dataset.copy).textContent.trim();
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = '已复制'; btn.classList.add('done');
+        setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+      } else { fallback(text, done); }
+    });
+  });
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+</script>
+</body>
+</html>

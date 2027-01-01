@@ -1,5 +1,7 @@
 # 小窗 Pro（Floating Window for jinsb）1.0.0
 
+> 已部署：<https://github.com/jiangnan1314/jinsb-floatwindow> · Pages <https://jiangnan1314.github.io/jinsb-floatwindow/> · 单文件源 `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
+
 > 把 John-Herry-Repo 里那一套"小窗"能力，从"只是主题、依赖越狱时代的 MilkyWay"改造成**一个自包含的 jinsb 注入包**：不越狱、不装 deb、不需要 MobileSubstrate，用 jinsb 2.x 的 `tweak.js` 注入即可开小窗 + 换 15 套外观。
 
 ---
@@ -72,23 +74,33 @@
 ## 三、产物清单
 
 ```
-/workspace/floatwindow/
-├── README.md                      本文件（分析 + 使用 + 风险）
-├── FloatingWindow-repo.json       ★ 单文件自包含源（194KB，含内联脚本与图标），上传即可用
-├── public/                        ★ 标准 jinsb 源目录（repo.json + packages/ + icons/ + icon.png）
+/workspace/floatwindow/            ← 已是 Git 仓库并推送到 GitHub
+├── repo.json                     ★ 单文件自包含源（194KB，含内联脚本与图标）
+├── docs/                         ★ GitHub Pages 站点根（标准多文件源）
+│   ├── index.html                源介绍页（含一键复制地址）
 │   ├── repo.json
 │   ├── icon.png
 │   ├── icons/com.johnherry.floatwindow.png
 │   └── packages/com.johnherry.floatwindow-1.0.0.json
-├── source/                        可编辑的源工程（交给 make_source.py 重建）
+├── source/                       可编辑的源工程（交给 make_source.py 重建）
 │   ├── source.json
 │   ├── icon.png
 │   └── tweaks/FloatingWindow/{package.json, tweak.js, icon.png}
-└── build/                         构建中间件与本地冒烟测试
+├── tools/make_source.py          jinsb 官方源构建脚本
+├── build.sh                      ./build.sh 一键重建 docs/ 与 repo.json
+├── README.md                     本文件（分析 + 使用 + 风险）
+└── build/                        构建中间件与本地冒烟测试（未入库）
     ├── engine_part.js  theme_part.js
-    ├── mock_test.js  mock_test2.js  mock_test3.js
-    └── theme_part.js（MilkyWayPro 转换稿）
+    └── mock_test.js  mock_test2.js  mock_test3.js  check_choice.js
 ```
+
+**在线地址（已部署）**
+
+| 用途 | 地址 |
+|---|---|
+| 仓库 | https://github.com/jiangnan1314/jinsb-floatwindow |
+| 单文件源（raw） | https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json |
+| Pages 站点（源地址 + 介绍页） | https://jiangnan1314.github.io/jinsb-floatwindow/ |
 
 ---
 
@@ -96,14 +108,14 @@
 
 **方式一：单文件源（最省事）**
 
-1. 把 `FloatingWindow-repo.json` 传到任意能直链访问的地方（例如 GitHub 仓库根目录或 `gh-pages` 分支，改名为 `repo.json` 亦可）。
-2. 打开 jinsb → **Sources** 标签 → 右上角 `+` → 粘贴该文件的**直链**（`https://raw.githubusercontent.com/<你>/<仓库>/main/FloatingWindow-repo.json`，或 Pages 域名下的地址）。
-3. 刷新源 → 找到 **小窗 Pro** → 安装（install）。
-4. 确认 jinsb → **Tweaks** 页里 `MilkyWay` 处于开启状态（内置、默认开）→ 点一次 **Inject**。
+1. 打开 jinsb → **Sources** 标签 → 右上角 `+` → 粘贴直链：
+   `https://raw.githubusercontent.com/jiangnan1314/jinsb-floatwindow/main/repo.json`
+2. 刷新源 → 找到 **小窗 Pro** → 安装（install）。
+3. 确认 jinsb → **Tweaks** 页里 `MilkyWay` 处于开启状态（内置、默认开）→ 点一次 **Inject**。
 
-**方式二：整目录托管**
+**方式二：整目录托管（Pages）**
 
-把 `public/` 整个目录放到 GitHub Pages 根目录，在 Sources 里添加 `https://<你>.github.io/<仓库>/`（或 `.../public/`）。jinsb 会自动拼 `repo.json` 并解析相对路径的 `packages/...` 与 `icons/...`。
+在 Sources 里添加 `https://jiangnan1314.github.io/jinsb-floatwindow/`。jinsb 会自动拼 `repo.json` 并解析相对路径的 `packages/...` 与 `icons/...`。浏览器打开该地址可见源介绍页与一键复制按钮。
 
 **合进你自己的源（如 John-Herry-Repo）**
 
